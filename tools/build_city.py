@@ -119,6 +119,18 @@ frontage = [
 city["buildings"] = [
     [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:1100] + frontage
 ]
+# 熊本城・二の丸のほか、辛島公園周辺など複数の区画からなる公園も含める。
+park_edges = {
+    m.get("ref")
+    for r in root.findall("relation") if tags(r).get("leisure") == "park"
+    for m in r.findall("member") if m.get("role") == "outer" and m.get("type") == "way"
+}
+city["parks"] = [
+    [round(v, 1) for point in points[:-1] for v in point]
+    for w, (t, points) in zip(root.findall("way"), ways)
+    if (t.get("leisure") == "park" or w.get("id") in park_edges)
+    and len(points) >= 4 and points[0] == points[-1]
+]
 print(len(B), len(roads), len(signals), len(malls))
 open("city.js", "w").write(
     "const city = "
