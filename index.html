@@ -75,9 +75,10 @@ function game(data){
  // 道路と歩道は同じ中心線から作る。判定用には各区間の単位ベクトルを保存。
  const roads=[],malls=[],surfaces=[]
  const paving=new T.BoxGeometry()
+ const asphalt=new T.BoxGeometry()
  const joint=new T.CylinderGeometry(.5,.5,1,12)
  const [west,south,east,north]=data.bounds
- block(new T.Vector3((west+east)/2,-.25,-(south+north)/2),0,east-west+120,.2,north-south+120,0x92bc83)
+ block(new T.Vector3((west+east)/2,-.25,-(south+north)/2),0,east-west+120,.2,north-south+120,0xbcbdbb)
  function street([width,...points],pedestrian=false,route3=false){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
@@ -102,7 +103,7 @@ function game(data){
  const before=extra(x,n),span=len+before+extra(X,N),z=before-span/2
  surfaces.push({...segment,x:x-before*segment.ux,n:n-before*segment.un,len:span,before,road:segment})
  put(0,-.1,z,width+3.02,.12,span+2,0xc7c4ba,paving)
- put(0,-.025,z,width,.05,span+.6,0x505967,paving)
+ put(0,-.025,z,width,.05,span+.6,0x505967,asphalt)
 
  }
  }
@@ -205,6 +206,13 @@ function game(data){
  vertices.push(p.x,y,-p.y)
  colors.push(c.r,c.g,c.b)
  }
+ }
+ // 舗装面と歩道の間に公園を敷く。
+ for(const coords of data.parks||[]){
+ const ring=[]
+ for(let i=0;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
+ for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
+ face(0x92bc83,...tri.map(i=>[ring[i],-.11]))
  }
  for(const row of data.buildings||[]){
  let [h,...coords]=row
@@ -680,8 +688,32 @@ function game(data){
  renderer.localClippingEnabled=true
  const edges=[new T.Plane(new T.Vector3(1,0,0),-west),new T.Plane(new T.Vector3(-1,0,0),east),
  new T.Plane(new T.Vector3(0,0,-1),-south),new T.Plane(new T.Vector3(0,0,1),north)]
+ // 街の乱数とは別に、細かな粒と色むらを一度だけ作る。
+ const pixels=new Uint8Array(128*128*4)
+ let noise=27
+ for(let i=0;i<pixels.length;i+=4){
+ noise=(Math.imul(noise,1664525)+1013904223)>>>0
+ pixels.fill(108+(noise>>>25),i,i+3)
+ pixels[i+3]=255
+ }
+ const grain=new T.DataTexture(pixels,128,128)
+ grain.wrapS=grain.wrapT=T.RepeatWrapping
+ grain.generateMipmaps=true
+ grain.minFilter=T.LinearMipmapLinearFilter
+ grain.magFilter=T.LinearFilter
+ grain.needsUpdate=true
+ const roadMaterial=new T.MeshLambertMaterial({map:grain,clippingPlanes:edges})
+ // 道の向きや長さによらず、交差点でも同じ位置に同じ粒を描く。
+ roadMaterial.onBeforeCompile=shader=>{
+ shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
+ 'vMapUv = (instanceMatrix * vec4(position, 1.0)).xz / 4.0;')
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+ 'diffuseColor.rgb *= 1.0 + 1.65*(texture2D(map,vMapUv).r-.67) + .48*(texture2D(map,vMapUv*.061).r-.67);')
+ }
  for(const [g,items] of batches){
- const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({fog:g===cube||g===joint||g===leaf||g===paving,clippingPlanes:g===paving||g===joint?edges:null}),items.length)
+ const material=g===asphalt||g===joint?roadMaterial:
+ new T.MeshLambertMaterial({fog:g===cube||g===leaf||g===paving,clippingPlanes:g===paving?edges:null})
+ const mesh=new T.InstancedMesh(g,material,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
  }
  const trams=tracks.map(({segments,length},i)=>{
