@@ -46,8 +46,10 @@ a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:
 <div id="result" hidden role="alert">逮捕されました<strong id="points"></strong><button id="restart">もう一度はじめる</button></div>
 <footer><div id="stick" role="group" aria-label="左右に動かしてハンドル操作"><span id="knob"></span></div><div id="drive" role="group" aria-label="上でアクセル、下でブレーキ。指を離しても位置を保ち、中央で解除"><span id="gas">▲ アクセル</span><i id="lever"></i><span id="stop">▼ ブレーキ</span></div></footer>
 <a style="left:8px;right:auto" href="https://www.mlit.go.jp/plateau/">PLATEAU 熊本市 2022 加工</a>
+<a style="left:8px;right:auto;bottom:15px" href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院 標高タイル加工</a>
 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
 <script src="three.min.js"></script>
+<script src="terrain.js"></script>
 <script src="city.js"></script>
 <script>
 const $=id=>document.getElementById(id)
@@ -63,7 +65,59 @@ function game(data){
  scene.add(new T.HemisphereLight(0xfffaff,0xb3bfd8,1.7))
  const sun=new T.DirectionalLight(0xffefd2,2);sun.position.set(5,10,3);scene.add(sun)
  const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
- function block(p,y,w,h,d,c,geo=cube){
+ // 60m 格子を南東から北西へ分割。車や支柱にも同じ三角形の高さを使う。
+ function ground(x,n){
+ const u=T.MathUtils.clamp(x/60+22,0,29.99999),v=T.MathUtils.clamp(n/60+17,0,32.99999)
+ const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
+ const lo=terrain.grid[j],hi=terrain.grid[j+1]
+ return .1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:
+ hi[i+1]*(a+b-1)+hi[i]*(1-a)+lo[i+1]*(1-b))
+ }
+ const land={points:[],colors:[]},roadTop={points:[],colors:[]}
+ const axes=[p=>p.x,p=>p.z,p=>p.x-p.z]
+ // 凸多角形を格子の境界で切る。路面・公園・水面が坂に埋まらないようにする。
+ function drape(poly,color,target=land,axis=0){
+ for(;axis<3;axis++){
+ const value=axes[axis],values=poly.map(value)
+ const cut=(Math.floor((Math.min(...values)+1e-6)/60)+1)*60
+ if(cut>=Math.max(...values)-1e-6)continue
+ const left=[],right=[]
+ let prev=poly.at(-1),s=value(prev)-cut
+ for(const p of poly){
+ const t=value(p)-cut
+ if(s*t<0){
+ const edge=prev.clone().lerp(p,s/(s-t))
+ left.push(edge);right.push(edge)
+ }
+ if(t<=0)left.push(p)
+ if(t>=0)right.push(p)
+ prev=p;s=t
+ }
+ drape(left,color,target,axis+1)
+ drape(right,color,target,axis)
+ return
+ }
+ const c=new T.Color(color)
+ for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
+ target.points.push(p.x,p.y+ground(p.x,-p.z),p.z)
+ target.colors.push(c.r,c.g,c.b)
+ }
+ }
+ const vertical=new T.Vector3(0,1,0)
+ function surface(p,a,w,h,d,c,geo){
+ const point=(x,z)=>new T.Vector3(x,h/2,z).applyAxisAngle(vertical,a).add(p)
+ const ring=geo===joint?Array.from({length:12},(_,i)=>point(Math.sin(i*Math.PI/6)*w/2,Math.cos(i*Math.PI/6)*d/2)):
+ [point(-w/2,-d/2),point(-w/2,d/2),point(w/2,d/2),point(w/2,-d/2)]
+ drape(ring,c,geo===asphalt||geo===joint?roadTop:land)
+ if(h>.14)ring.forEach((q,i)=>{
+ const r=ring[(i+1)%ring.length]
+ drape([q,q.clone().setY(q.y-h),r.clone().setY(r.y-h),r],c)
+ })
+ }
+ function block(p,y,w,h,d,c,geo=cube,base){
+ if(geo===paving||geo===asphalt||geo===joint||(geo===cube&&p.y<.11&&h<.11))
+ return surface(p,y,w,h,d,c,geo)
+ p.y+=base??ground(p.x,-p.z)
  if(!batches.has(geo))batches.set(geo,[])
  const m=new T.Matrix4().makeRotationY(y).scale(new T.Vector3(w,h,d)).setPosition(p)
  batches.get(geo).push([m,new T.Color(c)])
@@ -71,9 +125,9 @@ function game(data){
  let seed=data.seed
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  // 地図の座標は東と北が正。Three.js では北が -Z。
- function local([east,north,angle]){
+ function local([east,north,angle],base){
  const origin=new T.Vector3(east,0,-north),axis=new T.Vector3(0,1,0)
- return (x,y,z,...args)=>block(new T.Vector3(x,y,z).applyAxisAngle(axis,angle).add(origin),angle,...args)
+ return (x,y,z,w,h,d,c,g)=>block(new T.Vector3(x,y,z).applyAxisAngle(axis,angle).add(origin),angle,w,h,d,c,g,base)
  }
 
  // 道路と歩道は同じ中心線から作る。判定用には各区間の単位ベクトルを保存。
@@ -82,7 +136,20 @@ function game(data){
  const asphalt=new T.BoxGeometry()
  const joint=new T.CylinderGeometry(.5,.5,1,12)
  const [west,south,east,north]=data.bounds
- block(new T.Vector3((west+east)/2,-.25,-(south+north)/2),0,east-west+120,.2,north-south+120,0xbcbdbb)
+ drape([[west,south],[east,south],[east,north],[west,north]].map(([x,n])=>new T.Vector3(x,-.15,-n)),0xbcbdbb)
+ const streams=[]
+ for(const [width,line] of terrain.rivers){
+ for(let i=1;i<line.length;i++){
+ const [x,n]=line[i-1],dx=line[i][0]-x,dn=line[i][1]-n,len=Math.hypot(dx,dn)
+ const a=Math.atan2(-dx,dn)
+ streams.push({x,n,len,ux:dx/len,un:dn/len,r:width/2})
+ for(const [w,y,c] of [[width+3,-.099,0x768e85],[width,-.075,0x279ac5]]){
+ surface(new T.Vector3(x+dx/2,y,-n-dn/2),a,w,0,len,c)
+ surface(new T.Vector3(x,y,-n),a,w,0,w,c,joint)
+ }
+ }
+ }
+
  function street([width,...points],pedestrian=false,route3=false,name=''){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
@@ -112,6 +179,24 @@ function game(data){
  }
  }
  data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i]))
+ // 水面にかかる歩道の外側にだけ欄干を置き、交差点は開ける。
+ for(const s of roads){
+ const near=streams.filter(b=>distanceSquared(b,s.x,s.n)<(s.len+b.r+3)**2)
+ if(!near.length)continue
+ const put=local([s.x,s.n,s.angle])
+ for(const side of [-1,1]){
+ const offset=side*(s.r+1.28)
+ const count=Math.ceil(s.len/2.6),step=s.len/count
+ for(let i=0;i<count;i++){
+ const d=(i+.5)*step,x=s.x+d*s.ux,n=s.n+d*s.un
+ if(!near.some(b=>distanceSquared(b,x,n)<(b.r+1)**2))continue
+ if(contains(roads,x+offset*s.un,n-offset*s.ux))continue
+ put(offset,.21,-d,.38,.36,step+.01,0xb1b8b7,paving)
+ put(offset,.72,-d,.15,.83,.15,0x354c59)
+ for(const y of [.66,1.1])put(offset,y,-d,.16,.15,step+.02,0x435968,paving)
+ }
+ }
+ }
  data.malls.forEach(row=>street([9,...row],true))
  function distanceSquared(s,x,n){
  const dx=x-s.x,dn=n-s.n
@@ -218,6 +303,7 @@ function game(data){
  const x=s.x+s.ux*d-s.un*side,n=s.n+s.un*d+s.ux*side
  if(contains(roads,x,n)||contains(malls,x,n))continue
  const color=rand()<.5?0x459957:0x60ad4f
+ if(contains(streams,x,n))continue
  if(!s.trees)s.trees=[]
  s.trees.push([d,()=>{
  const tree=local([x-.36*s.un,n+.36*s.ux,s.angle])
@@ -232,10 +318,11 @@ function game(data){
  const distant=new T.BoxGeometry()
  const vertices=[],colors=[]
  const crown=new T.DodecahedronGeometry(.5),gardenVertices=[],gardenColors=[]
+ let foundation=0
  function face(color,...points){
  const c=new T.Color(color)
  for(const [p,y] of points){
- vertices.push(p.x,y,-p.y)
+ vertices.push(p.x,y+foundation,-p.y)
  colors.push(c.r,c.g,c.b)
  }
  }
@@ -244,7 +331,7 @@ function game(data){
  const ring=[]
  for(let i=0;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
- face(0x92bc83,...tri.map(i=>[ring[i],-.11]))
+ drape(tri.map(i=>new T.Vector3(ring[i].x,-.11,-ring[i].y)),0x92bc83)
  }
  for(const row of data.buildings||[]){
  let [h,...coords]=row
@@ -253,16 +340,18 @@ function game(data){
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
- let bottom=0
+ const levels=ring.map(p=>ground(p.x,p.y))
+ foundation=Math.max(...levels)
+ let bottom=Math.min(...levels)-foundation-.6
  // サクラマチ。地図の外周を各段で縮め、元の高さに庭園まで収める。
  if(coords[0]===-910.6&&coords[1]===-148.1){
  const startVertex=vertices.length
  const center=new T.Vector2(-885,-219)
- const front=local([-839.7,-270,1.41])
+ const front=local([-839.7,-270,1.41],foundation)
  const glass=0x28607a,ivory=0xfff4dc
  for(let level=0;level<3;level++){
  const base=h*level/3,top=h*(level+1)/3
- bottom=base
+ if(level)bottom=base
  band(top-.85,glass)
  band(top-.45,ivory)
  band(top,0x478635)
@@ -273,7 +362,7 @@ function game(data){
  const b=ring[(i+1)%ring.length],count=Math.floor(a.distanceTo(b)/5)
  for(let j=0;j<count;j++){
  const p=a.clone().lerp(b,(j+.5)/count).lerp(center,.04)
- block(new T.Vector3(p.x,top+.12,-p.y),0,3.3,1.9,3.3,j%2?0x438739:0x689e36,crown)
+ block(new T.Vector3(p.x,top+.12,-p.y),0,3.3,1.9,3.3,j%2?0x438739:0x689e36,crown,foundation)
  }
  })
  for(const p of ring)p.lerp(center,.23)
@@ -289,8 +378,8 @@ function game(data){
  }
  // 電車通りに長い正面を向ける市役所。低層部の上に窓の連なる本庁舎を置く。
  if(coords[0]===-522.4&&coords[1]===87.9){
- const hall=local([-470,123,.916]),stone=0xdedbd0,glass=0x35546a
- hall(0,6,0,106,12,43,stone,distant)
+ const hall=local([-470,123,.916],ground(-470,123)),stone=0xdedbd0,glass=0x35546a
+ hall(0,5,0,106,14,43,stone,distant)
  for(const y of [3,8])hall(0,y,0,106.3,3.4,43.3,glass,distant)
  hall(0,35,2,83,46,32,stone,distant)
  for(let i=0;i<12;i++)hall(0,14+i*3.7,2,83.3,2.3,32.3,glass,distant)
@@ -342,7 +431,7 @@ function game(data){
  }
  if(tsuruya){
  const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
- const front=local([x,n,Math.atan2(dn,dx)]),w=Math.hypot(dx,dn)
+ const front=local([x,n,Math.atan2(dn,dx)],foundation),w=Math.hypot(dx,dn)
  const ivory=0xf4e7ce,stone=0xd0b69b,glass=0x284054
  band(4.6,glass);band(6,stone);band(9,glass);band(h-2,ivory);band(h,stone)
  front(w/2,4.5,-1,w,.65,3,ivory)
@@ -376,6 +465,7 @@ function game(data){
  scene.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,fog})))
  vertices.length=colors.length=0
  }
+ foundation=0
  drawFaces(true)
  vertices.push(...gardenVertices)
  colors.push(...gardenColors)
@@ -419,7 +509,7 @@ function game(data){
 
  const paint=[]
  const stops=signals.map(([x,n,a,w],i)=>{
- const put=local([x,n,a]),r=w/2
+ const put=local([x,n,a],ground(x,n)),r=w/2
  const ux=-Math.sin(a),un=Math.cos(a)
  const stop={x,n,ux,un,r,a,phase:-1}
  function reserve(z,h){
@@ -465,8 +555,9 @@ function game(data){
  const px=x+un*side+ux*along,pn=n-ux*side+un*along
  if(contains(roads,px,pn)||contains(rails,px,pn))continue
  const length=Math.hypot(side,along)
- const arm=local([x,n,a+Math.atan2(along,side)])
- put(side,3.1,-along,.19,6.52,.19,0x445361)
+ const arm=local([x,n,a+Math.atan2(along,side)],ground(x,n))
+ const rise=ground(x,n)-ground(px,pn)
+ put(side,3.1-rise/2,-along,.19,6.52+rise,.19,0x445361)
  arm(length/2,6.18,0,length,.19,.2,0x445361)
  return
  }
@@ -476,7 +567,7 @@ function game(data){
  support()
  put(0,5.7,0,2.65,.98,.42,0x202c38)
  for(let j=0;j<3;j++){
- const p=new T.Vector3(x,5.7,-n)
+ const p=new T.Vector3(x,5.7+ground(x,n),-n)
  bulbs.setMatrixAt(i*3+j,new T.Matrix4().makeRotationY(a).setPosition(p).multiply(new T.Matrix4().makeTranslation((j-1)*.8,0,.23)))
  }
  // 水道町の東西方向は赤の残り4秒から始める。
@@ -501,7 +592,7 @@ function game(data){
  }
  const model=new T.Object3D()
  function shape(mesh,i,p,y,w,h,d,angle=0){
- model.position.copy(p);model.position.y=y
+ model.position.copy(p);model.position.y+=y
  model.rotation.y=angle;model.scale.set(w,h,d);model.updateMatrix()
  mesh.setMatrixAt(i,model.matrix)
  }
@@ -514,6 +605,7 @@ function game(data){
  if(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.65 &&
     Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.6)arrest()
  }
+ p.y+=ground(p.x,-p.z)
  const stride=moving ? .14*Math.sin(elapsed*9+i) : 0
  shape(heads,i,p,1.52,.44,.49,.44)
  shape(parts,i*4+3,p,1.68,.39,.16,.39,angle)
@@ -537,7 +629,7 @@ function game(data){
  let i=0
  for(const s of walks){
  const d=s.range*Math.sin(elapsed*.09+i)
- person(i++,new T.Vector3(s.x+s.ux*d,0,-s.n-s.un*d),s.angle,true)
+ person(i++,new T.Vector3(s.x+s.ux*d,.12,-s.n-s.un*d),s.angle,true)
  }
  for(const s of crossings){
  const side=(s.reverse?-1:1)*(s.r+.6)*(s.progress*2-1)
@@ -642,21 +734,21 @@ function game(data){
  }
  const front=new T.Mesh(facade,new T.MeshBasicMaterial({map:new T.CanvasTexture(glass)}))
  front.rotation.y=angle+Math.PI
- front.position.set(east,9,-north)
+ front.position.set(east,9+ground(east,north),-north)
  scene.add(front)
  // 各ガラス面の上端に合わせて笠木を置く。
  for(let i=-6;i<6;i++){
  const t=(2*i+1)/12
  const center=new T.Vector3(7*t,3,3*t*t+3/144-2.6)
  center.applyAxisAngle(new T.Vector3(0,1,0),angle).add(front.position)
- block(center,angle-Math.atan2(6*t,7),Math.hypot(7/6,t)+.04,.25,.42,ivory)
+ block(center,angle-Math.atan2(6*t,7),Math.hypot(7/6,t)+.04,.25,.42,ivory,cube,0)
  }
  }
 
  const taper=new T.CylinderGeometry(.32,.707,1,4).rotateY(Math.PI/4)
  if(data.castle){
  const stoneBase=new T.CylinderGeometry(.52,.707,1,4).rotateY(Math.PI/4)
- const keep=local([...data.castle,.6])
+ const keep=local([...data.castle,.6],0)
  // 石垣は下ほど広く、上ほど急な二段。石の色を面ごとに変え、まとめて描く。
  function terrace(outline,base,height){
  const center=new T.Vector2(...data.castle)
@@ -680,8 +772,8 @@ function game(data){
  face(0x688451,point(0,1),point(count,1),[center,base+height])
  }
  }
- terrace([[-790,347],[-680,252],[-606,206],[-526,268],[-509,380],[-562,505],[-757,527]],-1,22)
- terrace([[-758,399],[-658,312],[-559,388],[-624,487],[-722,502]],21,14)
+ terrace([[-790,347],[-680,252],[-606,206],[-526,268],[-509,380],[-562,505],[-757,527]],-1,31)
+ terrace([[-758,399],[-658,312],[-559,388],[-624,487],[-722,502]],30,5)
  // 二の丸の中央は広場のまま、石垣のふもとに木立を置く。
  for(const [e,n] of [[-826,338],[-810,435],[-734,277],[-644,198],[-565,219],[-517,302]]){
  const grove=local([e,n,0])
@@ -719,7 +811,7 @@ function game(data){
  const {a,ux,un,r}=stop
  const side=-r-1
  const x=east+ux*along+un*side,n=north+un*along-ux*side
- const put=local([x,n,a])
+ const put=local([x,n,a],ground(x,n))
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=512
  const ctx=canvas.getContext('2d')
@@ -759,7 +851,7 @@ function game(data){
  const face=new T.Mesh(plane,material)
  face.rotation.y=a
  face.position.set(right,y,.1-forward).applyAxisAngle(new T.Vector3(0,1,0),a)
- face.position.add(new T.Vector3(x,0,-n))
+ face.position.add(new T.Vector3(x,ground(x,n),-n))
  scene.add(face)
  put(right,y,-forward,width,h,.16,0x8c9aa5)
  }
@@ -797,17 +889,26 @@ function game(data){
  grain.minFilter=T.LinearMipmapLinearFilter
  grain.magFilter=T.LinearFilter
  grain.needsUpdate=true
- const roadMaterial=new T.MeshLambertMaterial({map:grain,clippingPlanes:edges})
+ function drawSurface(batch,material){
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(batch.points,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(batch.colors,3))
+ g.computeVertexNormals()
+ scene.add(new T.Mesh(g,material))
+ batch.points.length=batch.colors.length=0
+ }
+ drawSurface(land,new T.MeshLambertMaterial({vertexColors:true,clippingPlanes:edges}))
+ const roadMaterial=new T.MeshLambertMaterial({vertexColors:true,map:grain,clippingPlanes:edges})
  // 道の向きや長さによらず、交差点でも同じ位置に同じ粒を描く。
  roadMaterial.onBeforeCompile=shader=>{
  shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
- 'vMapUv = (instanceMatrix * vec4(position, 1.0)).xz / 4.0;')
+ 'vMapUv = position.xz / 4.0;')
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
  'diffuseColor.rgb *= 1.0 + 1.65*(texture2D(map,vMapUv).r-.67) + .48*(texture2D(map,vMapUv*.061).r-.67);')
  }
+ drawSurface(roadTop,roadMaterial)
  for(const [g,items] of batches){
- const material=g===asphalt||g===joint?roadMaterial:
- new T.MeshLambertMaterial({fog:g===cube||g===leaf||g===paving,clippingPlanes:g===paving?edges:null})
+ const material=new T.MeshLambertMaterial({fog:g===cube||g===leaf})
  const mesh=new T.InstancedMesh(g,material,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
  }
@@ -835,7 +936,7 @@ function game(data){
  if(distance<segments[index].start)index=0
  while(index+1<segments.length&&segments[index+1].start<=distance)index++
  const {x,n,dx,dn,len,angle,start}=segments[index],f=(distance-start)/len
- tram.position.set(x+dx*f,.08,-n-dn*f);tram.rotation.y=angle
+ place(tram,x+dx*f,n+dn*f,angle,4,.08)
  }
  })
  const car=new T.Group();scene.add(car)
@@ -990,11 +1091,21 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  for(const z of [-1.3,1.3])part(k*.83,.32,z,.2,.64,.64,black)
  }
  }
+ function place(obj,x,n,a,r,base=0){
+ const ux=-Math.sin(a),un=Math.cos(a)
+ const slope=(dx,dn)=>(ground(x+r*dx,n+r*dn)-ground(x-r*dx,n-r*dn))/(2*r)
+ obj.position.set(x,ground(x,n)+base,-n)
+ obj.rotation.set(Math.atan(slope(ux,un)),a,Math.atan(slope(un,-ux)),'YXZ')
+ }
  function frame(now){
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
  if(patrol.parent){
  arrival+=dt
- patrol.position.z=-1-23*Math.max(0,1-arrival/2)**2
+ const d=1+23*Math.max(0,1-arrival/2)**2
+ // パトカーは車の子なので、道路上の姿勢を車から見た座標に戻す。
+ place(patrol,x+2.4*Math.cos(yaw)-d*Math.sin(yaw),n+2.4*Math.sin(yaw)+d*Math.cos(yaw),yaw+Math.PI,1.4)
+ car.worldToLocal(patrol.position)
+ patrol.quaternion.premultiply(car.quaternion.clone().invert())
  if(arrival>=2.4){
  $('points').textContent=score+'点'
  $('msg').textContent=''
@@ -1034,14 +1145,16 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  nose=front()
  updateSignals(dt,previous)
  updatePeople()
- car.position.set(x,0,-n);car.rotation.y=yaw
+ place(car,x,n,yaw,1.4)
  lamps.forEach(l=>l.material.emissive.set(power<0?0xff3030:0x990000))
  // 速度に合わせて視野を広げ、路面と沿道の物が手前を流れるよう車に少し寄る。
  const pace=v/topSpeed,wide=cam.aspect>1
  const back=(wide?8:9.5)-pace*.85
 
- cam.position.set(x-ux*back,(wide?3.55:4.15)-pace*.35,-n+un*back)
- cam.lookAt(x+ux*8,wide?.27:.6,-n-un*8)
+ // 視線は勾配の一部だけを追い、上りと下りの違いを残す。
+ const eye=(d)=>T.MathUtils.lerp(car.position.y,ground(x+ux*d,n+un*d),.32)
+ cam.position.set(x-ux*back,eye(-back)+(wide?3.55:4.15)-pace*.35,-n+un*back)
+ cam.lookAt(x+ux*8,eye(8)+(wide?.27:.6),-n-un*8)
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
