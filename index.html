@@ -1139,9 +1139,9 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateDrive()
  }
  const streetMap=$('streetMap'),openMap=$('openMap')
- let parkingMove=null,returnMove=null,hazard=false,flashStart=0
+ let parkingMove=null,parked=null,hazard=false,flashStart=0
  function setHazard(active){
- if(!active)parkingMove=returnMove=null
+ if(!active)parkingMove=parked=null
  hazard=active
  flashStart=elapsed
  $('hazard').setAttribute('aria-pressed',String(active))
@@ -1230,7 +1230,11 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const target=m.path(t)
  X=target.X
  N=target.N
- angle=m.angle+Math.atan2(6*m.left*t*(1-t),m.ahead)+m.initial*(1-t)**3
+ // 車体の前後の角も中央線を越えないよう、左側の余裕に合わせて向きを制限。
+ const offset=(N-m.s.n)*(-Math.sin(m.angle))-(X-m.s.x)*Math.cos(m.angle)
+ const limit=Math.atan2(Math.max(0,offset-.85),1.7)
+ const turnAngle=Math.atan2(6*m.left*t*(1-t),m.ahead)+m.initial*(1-t)**3
+ angle=m.angle+T.MathUtils.clamp(turnAngle,-limit,limit)
  }
  if(X<west+2||X>east-2||N<south+2||N>north-2){
  v=0
@@ -1264,7 +1268,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(done>=m.ahead){
  if(!m.returning){
  v=0
- returnMove=m.back
+ parked=m
  }
  parkingMove=null
  }
@@ -1282,43 +1286,52 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const sign=Math.sign(s.ux*fx+s.un*fn),ux=s.ux*sign,un=s.un*sign
  const left=s.r+.85+(x-s.x)*un-(n-s.n)*ux
  if(left<=0)return null
- if(v>7||s.r<2.2)return null
- const lane=Math.min(parkingMove.lane,s.r-1)
- const ahead=Math.max(8,left*2,v*v/5+.5)
- const backLeft=lane-s.r-.85
- const backAhead=Math.max(8,-backLeft*2)
+ if(v>7)return null
+ const ahead=Math.max(6,left*1.6,v*v/5+.5)
  const at=(x-s.x)*s.ux+(n-s.n)*s.un
- const end=at+sign*(ahead+backAhead)
+ const end=at+sign*ahead
  if(Math.min(at,end)<2||Math.max(at,end)>s.len-2)return null
  if(s.name==='国道3号'&&sign<0)return null
+ const move=plan(s,sign,at,left,ahead,false)
+ if(move)move.lane=s.r<2.2?laneOffset(s):Math.min(parkingMove.lane,s.r-1)
+ return move
+ }
+ function plan(s,sign,at,left,ahead,returning){
+ const X0=x,N0=n,ux=s.ux*sign,un=s.un*sign
  const angle=Math.atan2(-ux,un)
- function plan(X0,N0,at,left,ahead,returning){
  const path=t=>{
  const shift=left*t*t*(3-2*t)
  return {X:X0+ux*ahead*t-un*shift,N:N0+un*ahead*t+ux*shift}
  }
- for(let i=0;i<=Math.ceil(ahead);i++){
- const t=i/Math.ceil(ahead),{X,N}=path(t)
+ // 復帰時は道路の継ぎ目を通れる。余裕がなければ最短で自車線へ寄せる。
+ const samples=returning&&ahead<=2?0:Math.ceil(ahead)
+ for(let i=0;samples&&i<=samples;i++){
+ const t=i/samples,{X,N}=path(t)
  if(X<west+2||X>east-2||N<south+2||N>north-2||
  obstacles.some(b=>distanceSquared(b,X,N)<(b.r+2)**2)||
- roads.some(b=>b!==s&&distanceSquared(b,X,N)<(b.r+2)**2)||
+ !returning&&roads.some(b=>b!==s&&distanceSquared(b,X,N)<(b.r+2)**2)||
  stops.some(b=>Math.hypot(b.x-X,b.n-N)<10)||
  sign>0&&s.trees?.some(([d])=>Math.abs(d-at-t*ahead)<2.5))return null
  }
  const initial=returning?0:Math.atan2(Math.sin(yaw-angle),Math.cos(yaw-angle))
- return {path,angle,left,ahead,done:0,initial,returning}
- }
- const out=plan(x,n,at,left,ahead,false)
- if(!out)return null
- const {X,N}=out.path(1)
- out.back=plan(X,N,at+sign*ahead,backLeft,backAhead,true)
- return out.back?out:null
+ return {path,angle,left,ahead,done:0,initial,returning,s,sign}
  }
  function leaveShoulder(){
- const back=returnMove
+ const stop=parked
  resetControls()
  setHazard(false)
- parkingMove=back
+ if(!stop)return
+ // 解除した位置から、前方の空きに合わせて復帰距離を縮める。
+ const {s,sign,lane}=stop
+ const at=(x-s.x)*s.ux+(n-s.n)*s.un
+ const left=lane-s.r-.85
+ const room=sign>0?s.len-at:at
+ let ahead=Math.min(room,Math.max(8,-left*2))
+ while(true){
+ parkingMove=plan(s,sign,at,left,ahead,true)
+ if(parkingMove)return
+ ahead=Math.max(2,ahead-1)
+ }
  }
  $('hazard').onclick=()=>{
  if(parkingMove)return
