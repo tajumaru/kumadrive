@@ -71,12 +71,12 @@ function game(data){
  const joint=new T.CylinderGeometry(.5,.5,1,12)
  const [west,south,east,north]=data.bounds
  block(new T.Vector3((west+east)/2,-.25,-(south+north)/2),0,east-west+120,.2,north-south+120,0x92bc83)
- function street([width,...points],pedestrian=false){
+ function street([width,...points],pedestrian=false,route3=false){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
  if(!len)continue
  const angle=Math.atan2(-dx,dn),put=local([x,n,angle])
- const segment={x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
+ const segment={route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
  if(pedestrian){
  segment.setback=i===points.length-4?(points[1]<N?9:13):0
  malls.push(segment)
@@ -99,7 +99,7 @@ function game(data){
 
  }
  }
- data.roads.forEach(row=>street(row))
+ data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i)))
  data.malls.forEach(row=>street([9,...row],true))
  function contains(segments,x,n){
  return segments.some(s=>{
@@ -109,11 +109,11 @@ function game(data){
  })
  }
  // 歩道の長方形と、道の両端の丸み・端から少し延びた舗装を調べる。
- function crosses(s,d,a,h,b){
+ function crosses(s,d,a,h,b,w){
  const dx=b.x-s.x-s.ux*d-s.un*a,dn=b.n-s.n-s.un*d+s.ux*a
  const u=dx*s.ux+dn*s.un,v=dx*s.un-dn*s.ux
  const c=b.ux*s.ux+b.un*s.un,k=b.ux*s.un-b.un*s.ux
- const w=.755,r=b.r
+ const r=b.r
  if(Math.abs(v+k*b.len/2)>=w+Math.abs(k)*b.len/2+r-.00001)return false
  if(Math.abs(dx*b.un-dn*b.ux)>=r+w*Math.abs(c)+h*Math.abs(k)-.00001)return false
  const cap=t=>Math.max(0,Math.abs(u+c*t)-h)**2+Math.max(0,Math.abs(v+k*t)-w)**2<r*r
@@ -139,10 +139,14 @@ function game(data){
  const put=local([s.x,s.n,s.angle])
  const count=Math.ceil(s.len*2),step=s.len/count
  for(const side of [-1,1]){
+ // 国道3号の上下線はどちらも進行方向の右が中央。左右の縁石の間を舗装する。
+ const median=s.route3&&side===1
+ const width=s.route3?(median?1.95:2.65):1.51
+ if(median)put(s.r+1.1,-.075,-s.len/2,2.2,.07,s.len+.5,0xbab8ae,paving)
  let begin=0
  for(let i=0;i<=count;i++){
  const d=(i+.5)*step
- if(i<count&&!nearby.some(b=>crosses(s,d,side*(s.r+.755),step/2,b)))continue
+ if(i<count&&!nearby.some(b=>crosses(s,d,side*(s.r+width/2),step/2,b,width/2)))continue
  const length=i*step-begin,z=-begin-length/2
  if(side===1&&length>12){
  const d=begin+length/2
@@ -151,9 +155,10 @@ function game(data){
  walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
  }
  if(length>.2){
- put(side*(s.r+.85),.025,z,1.32,.19,length,0xbbada0,paving)
+ put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,median?0xbab8ae:0xbbada0,paving)
+ if(s.route3)put(side*(s.r-.24),.009,z,.15,.015,length,0xffffff,paving)
  put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
- if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
+ if(!median&&s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
  // 植え込みの両端まで歩道に載る場所だけに置く。
  if(side<0&&s.road.trees)for(const [offset,plant] of s.road.trees){
  const at=offset+s.before

@@ -36,7 +36,9 @@ def flat(line):
     return [round(v, 1) for p in line.coords for v in p]
 
 
-for t, g in ways:
+# 水道町から北の上下線。車線数と折れ点は OSM、幅の指定がなければ通常の車線幅。
+route3 = []
+for way, (t, g) in zip(root.findall("way"), ways):
     k = t.get("highway", "").replace("_link", "")
     if k == "pedestrian" and t.get("name") in ("上通", "下通"):
         malls.append(flat(LineString(g)))
@@ -66,6 +68,8 @@ for t, g in ways:
     line = LineString(g).intersection(bounds)
     for l in getattr(line, "geoms", [line]):
         if l.length:
+            if way.get("id") in ("673582663", "673582664"):
+                route3.append(len(roads))
             roads.append([round(w, 1), *flat(l)])
     for i, p in enumerate(g):
         if p not in S or not bounds.contains(Point(p)):
@@ -105,8 +109,15 @@ B.sort(
     key=lambda pair: pair[0].area * (5 if pair[0].distance(road) < 31 else 1),
     reverse=True,
 )
+# 元の1100棟の順番と配色を保ち、国道沿いで省かれていた建物だけ追加する。
+city["route3"] = route3
+lines = [LineString(list(zip(roads[i][1::2], roads[i][2::2]))) for i in route3]
+frontage = [
+    (p, h) for p, h in B[1100:]
+    if p.centroid.y > 17 and any(4.7 <= line.distance(p) < 14 for line in lines)
+]
 city["buildings"] = [
-    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:1100]
+    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:1100] + frontage
 ]
 print(len(B), len(roads), len(signals), len(malls))
 open("city.js", "w").write(
