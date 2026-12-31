@@ -278,13 +278,23 @@ function game(data){
  for(let j=0;j<count;j++)put(j-(count-1)/2,.045,z,.52,.035,3,0xfafafa)
  break
  }
- // 交差する車道の中には支柱を置かない。
- let reach=r+.4
- while(reach<14&&contains(roads,x-un*reach,n+ux*reach))reach++
- if(reach<14){
- put(-reach,3,0,.19,6,.19,0x445361)
- put(-reach/2,5.7,0,reach,.19,.2,0x445361)
+ // 真横が交差道路なら、両側の道端を交差点の奥・手前へたどる。
+ function support(){
+ for(let distance=0;;distance++){
+ for(const along of distance?[distance,-distance]:[0]){
+ for(const side of [-r-.6,r+.6]){
+ const px=x+un*side+ux*along,pn=n-ux*side+un*along
+ if(contains(roads,px,pn)||contains(rails,px,pn))continue
+ const length=Math.hypot(side,along)
+ const arm=local([x,n,a+Math.atan2(along,side)])
+ put(side,3.1,-along,.19,6.52,.19,0x445361)
+ arm(length/2,6.18,0,length,.19,.2,0x445361)
+ return
  }
+ }
+ }
+ }
+ support()
  put(0,5.7,0,2.65,.98,.42,0x202c38)
  for(let j=0;j<3;j++){
  const p=new T.Vector3(x,5.7,-n)
