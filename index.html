@@ -12,7 +12,7 @@ small{font-size:10px;letter-spacing:2px;color:#c2fc51}
 b{font-size:21px;display:block}
 #score{color:#c2fc51;font-size:17px}
 #speed{font:italic 900 42px Arial;letter-spacing:-2px}
-footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:1fr 1.1fr 1.25fr 1fr;gap:7px}
+footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:7px}
 button{font:bold 15px system-ui;color:white;background:#101f32e8;border:1px solid #ffffff66;border-radius:17px;height:clamp(54px,11vh,92px);box-shadow:0 4px 0 #081626;cursor:pointer}
 button.down{transform:translateY(4px);box-shadow:none;filter:brightness(1.5)}
 button.down[data-k="a"],button.down[data-k="b"]{filter:none;border:2px solid white;box-shadow:0 0 16px var(--glow);background:var(--glow)}
@@ -20,12 +20,16 @@ button.down[data-k="a"]{--glow:#42ffac;color:#052e26;font-size:18px}
 button.down[data-k="b"]{--glow:#d51f38}
 [data-k=a]{background:#bdff47;color:#122335}
 [data-k=b]{background:#b83745}
-.arrow{font-size:27px}
+#stick{width:clamp(72px,12vh,100px);aspect-ratio:1;justify-self:center;display:grid;place-items:center;border-radius:50%;border:2px solid #ffffff88;background:radial-gradient(#071526,#182e45ec);box-shadow:0 4px #081626;cursor:grab}
+#stick::before,#knob{grid-area:1/1}
+#stick::before{content:"";width:86%;height:4px;background:#aac6de;border-radius:4px}
+#knob{width:46%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 30%,white,#afcbe5 65%,#557594);box-shadow:0 3px 6px #0009}
+#stick:active{cursor:grabbing;border-color:#bdff47}
 a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:0 1px 3px black}
 #msg{position:absolute;bottom:calc(15vh + env(safe-area-inset-bottom) + 12px);left:50%;transform:translateX(-50%);background:#102039dc;padding:7px 15px;border-radius:20px;white-space:nowrap}
 #msg:empty{display:none}
 @media(min-width:760px){header{left:auto;right:12px;transform:none;width:275px}}
-@media(max-height:500px){header{width:min(49%,280px);left:auto;right:10px;transform:none;top:6px;padding:6px 10px;gap:2px}#speed{font-size:26px}b{font-size:16px}footer{width:97%;max-width:none;grid-template-columns:70px 98px 1fr 98px 70px}footer button:nth-child(3){grid-column:4}#msg{bottom:20px;font-size:11px}}
+@media(max-height:500px){header{width:min(49%,280px);left:auto;right:10px;transform:none;top:6px;padding:6px 10px;gap:2px}#speed{font-size:26px}b{font-size:16px}footer{width:97%;max-width:none;grid-template-columns:1fr 98px 98px}#stick{justify-self:start;margin-left:10px}#msg{bottom:calc(105px + env(safe-area-inset-bottom));font-size:11px}}
 #result{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);width:min(92%,360px);background:#0c1c30f5;border-radius:20px;text-align:center;padding:16px;font-size:21px}
 #result strong{color:#c2fc51;margin-left:10px}
 #restart{display:block;width:100%;height:50px;margin-top:12px;background:#bdff47;color:#122335}
@@ -33,7 +37,7 @@ a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:
 <header><div><small>ギャン行ってギャン</small> <strong id="score"></strong><b id="title"></b></div><div><span id="speed">0</span> km/h</div></header>
 <div id="msg">読み込み中…</div>
 <div id="result" hidden role="alert">逮捕されました<strong id="points"></strong><button id="restart">もう一度はじめる</button></div>
-<footer><button class="arrow" data-k="l" aria-label="左">◀</button><button data-k="b">ブレーキ</button><button data-k="a">アクセル</button><button class="arrow" data-k="r" aria-label="右">▶</button></footer>
+<footer><div id="stick" role="group" aria-label="左右に動かしてハンドル操作"><span id="knob"></span></div><button data-k="b">ブレーキ</button><button data-k="a">アクセル</button></footer>
 <a style="left:8px;right:auto" href="https://www.mlit.go.jp/plateau/">PLATEAU 熊本市 2022 加工</a>
 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
 <script src="three.min.js"></script>
@@ -695,9 +699,31 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);set(e.pointerId,b.dataset.k)}
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>set(e.pointerId)
  })
+ const stick=$('stick'),knob=$('knob')
+ let finger=null,origin=0,radius=0,turn=0
+ function centerStick(){
+ finger=null
+ turn=0
+ knob.style.transform=''
+ }
+ stick.onpointerdown=e=>{
+ if(finger!==null)return
+ stick.setPointerCapture(e.pointerId)
+ finger=e.pointerId
+ origin=e.clientX
+ radius=stick.clientWidth/2
+ }
+ stick.onpointermove=e=>{
+ if(e.pointerId!==finger)return
+ turn=T.MathUtils.clamp((e.clientX-origin)/radius,-1,1)
+ knob.style.transform='translateX('+(turn*radius*.54)+'px)'
+ }
+ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
+ if(e.pointerId===finger)centerStick()
+ }
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{if(keys[e.key])set(e.key,keys[e.key])};onkeyup=e=>set(e.key)
- onblur=()=>{held.clear();set(null)}
+ onblur=()=>{centerStick();held.clear();set(null)}
  oncontextmenu=()=>false
 
  let boundaryMessage=""
@@ -730,6 +756,7 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  }
  $('restart').onclick=restart
  function arrest(){
+ centerStick()
  v=0
  document.querySelector('footer').style.display='none'
  car.add(patrol)
@@ -775,7 +802,8 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  const acceleration=brake?-(coast+3.5*brake):pressed('a')?2.75-.12*v:-coast
  v=off&&v>5&&!brake?Math.max(5,v-15*dt)
    :T.MathUtils.clamp(v+dt*acceleration,0,off&&!brake?5:topSpeed)
- steer+=((pressed('r')-pressed('l'))-steer)*(1-Math.exp(-10*dt))
+ const target=finger===null?pressed('r')-pressed('l'):turn
+ steer+=(target-steer)*(1-Math.exp(-10*dt))
 
  const previous=nose
  yaw-=steer*dt*Math.min(1.65,.35+v*.13)
