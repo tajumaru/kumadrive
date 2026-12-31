@@ -19,8 +19,9 @@ import json, glob, math, re
 from shapely.geometry import box, Polygon, LineString, Point
 
 D = json.load(open("courses/torichosuji.json"))
-bounds = box(-940.7, -464.4, 180.8, 425.2)
+bounds = box(-1221.1, -909.1, 367.8, 870.0)
 city = {k: D[k] for k in ["name", "source", "seed", "tracks", "arcade", "castle"]}
+city["bounds"] = bounds.bounds
 roads = []
 malls = []
 signals = []
@@ -105,7 +106,7 @@ B.sort(
     reverse=True,
 )
 city["buildings"] = [
-    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:400]
+    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:1100]
 ]
 print(len(B), len(roads), len(signals), len(malls))
 open("city.js", "w").write(
