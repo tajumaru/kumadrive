@@ -78,7 +78,7 @@ function game(data){
  if(i===points.length-4)put(0,-.025,-len,width,.05,width,0x505967,joint)
  put(0,-.08,-len/2,width+3,.08,len+2,0xc7c4ba)
  put(0,-.025,-len/2,width,.05,len+.6,0x505967)
- if(width>=6)for(let z=2;z<len-1;z+=7)put(0,.009,-z,.14,.015,2.7,0xfff7de)
+
  }
  }
  data.roads.forEach(row=>street(row))
@@ -141,16 +141,84 @@ function game(data){
  geometry.computeVertexNormals()
  scene.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true})))
  }
+ // 線路の各区間に始点からの距離を付け、同じ線上で車体を動かす。
+ const rails=[]
+ const tracks=(data.tracks||[]).map(line=>{
+ let length=0
+ const segments=[]
+ for(let i=1;i<line.length;i++){
+ const [x,n]=line[i-1],dx=line[i][0]-x,dn=line[i][1]-n
+ const len=Math.hypot(dx,dn),angle=Math.atan2(-dx,dn)
+ rails.push({x,n,ux:dx/len,un:dn/len,len,r:3})
+ const rail=local([x,n,angle])
+ rail(0,.035,-len/2,3.25,.045,len+.18,0x838689)
+ for(const side of [-1,1])rail(.72*side,.07,-len/2,.105,.04,len+.1,0x333e48)
+ segments.push({x,n,dx,dn,len,angle,start:length})
+ length+=len
+ }
+ return {segments,length}
+ })
+
+ const railBeds=rails.map(b=>({...b,r:1.65}))
+ // 白線の長方形と別の道・線路が重なるか、街を作る時だけ調べる。
+ function overlaps(s,d,halfWidth,halfLength,b){
+ const dx=b.x-s.x-s.ux*d,dn=b.n-s.n-s.un*d
+ const along=dx*s.ux+dn*s.un,side=dx*s.un-dn*s.ux
+ const cos=b.ux*s.ux+b.un*s.un,sin=b.ux*s.un-b.un*s.ux
+ const r=b.r
+ if(Math.abs(along+cos*b.len/2)>halfLength+Math.abs(cos)*b.len/2+r||
+    Math.abs(side+sin*b.len/2)>halfWidth+Math.abs(sin)*b.len/2+r)return false
+ return Math.abs(dx*b.un-dn*b.ux)<=r+halfWidth*Math.abs(cos)+halfLength*Math.abs(sin)
+ }
+ function blockedMark(s,d,w,h){
+ return roads.some(b=>Math.abs(s.ux*b.un-s.un*b.ux)>.15&&overlaps(s,d,w,h,b))||
+ railBeds.some(b=>overlaps(s,d,w,h,b))
+ }
  // 信号の横位置はゲームの道幅に合わせ、灯火だけ色を更新する。
  const signals=data.signals||[]
  const bulbs=new T.InstancedMesh(new T.CircleGeometry(.32,16),new T.MeshBasicMaterial(),signals.length*3)
  const lit=[0x00ffac,0xffda00,0xff2424].map(c=>new T.Color(c)),dark=new T.Color(0x17212a)
 
+ const paint=[]
  const stops=signals.map(([x,n,a,w],i)=>{
  const put=local([x,n,a]),r=w/2
  const ux=-Math.sin(a),un=Math.cos(a)
- put(0,.048,7,w,.04,.5,0xffffff)
- for(let u=-r+.5;u<r;u++)put(u,.045,4.6,.52,.035,3,0xfafafa)
+ const stop={x,n,ux,un,r,a,phase:-1}
+ function reserve(z,h){
+ paint.push({...stop,x:x-ux*(z+h),n:n-un*(z+h),len:2*h})
+ }
+ // 減点位置は固定。停止線が一部だけ重なる場合は残りを描く。
+ function stopLine(left,right){
+ const mid=(left+right)/2,width=right-left
+ const part={...stop,x:x+un*mid,n:n-ux*mid}
+ if(!blockedMark(part,-7,width/2,.25)){
+ put(mid,.048,7,width,.04,.5,0xffffff)
+ }else if(width>.5){
+ stopLine(left,mid)
+ stopLine(mid,right)
+ }
+ }
+ stopLine(-r,r)
+ reserve(7,.25)
+ // 進入路の直線部分に収まる場所を探す。停止線とは重ねない。
+ const road=roads.find(b=>{
+ if(b.r!==r)return false
+ const dot=ux*b.ux+un*b.un
+ return dot<-.995?Math.hypot(x-b.x,n-b.n)<.15:
+ dot>.995&&Math.hypot(x-b.x-b.ux*b.len,n-b.n-b.un*b.len)<.15
+ })
+ if(road)for(let z=4.6;z<=Math.min(15,road.len-1.5);z+=.5){
+ if(Math.abs(z-7)<1.8||blockedMark(stop,-z,r,1.5))continue
+ // 地図の座標と信号の角度の丸め誤差を両端から引く。
+ const drift=Math.abs((x-ux*z-road.x)*road.un-(n-un*z-road.n)*road.ux)
+ const margin=drift+1.5*Math.abs(ux*road.un-un*road.ux)
+ const count=Math.floor(w-2*margin+.45)
+ if(count<2)continue
+ stop.crossing=-z
+ reserve(z,1.5)
+ for(let j=0;j<count;j++)put(j-(count-1)/2,.045,z,.52,.035,3,0xfafafa)
+ break
+ }
  // 交差する車道の中には支柱を置かない。
  let reach=r+.4
  while(reach<14&&contains(roads,x-un*reach,n+ux*reach))reach++
@@ -164,8 +232,15 @@ function game(data){
  bulbs.setMatrixAt(i*3+j,new T.Matrix4().makeRotationY(a).setPosition(p).multiply(new T.Matrix4().makeTranslation((j-1)*.8,0,.23)))
  }
  const offset=(Math.round(x/50)*5+Math.round(n/50)*3+(Math.abs(ux)<.7?10:0)+210)%21
- return {x,n,ux,un,r,a,phase:-1,offset}
+ return {...stop,offset}
  })
+ for(const s of roads){
+ if(s.r<3)continue
+ const put=local([s.x,s.n,s.angle])
+ for(let z=2;z<s.len-1.35;z+=7)
+ if(!blockedMark(s,z,.07,1.35)&&!paint.some(b=>overlaps(s,z,.07,1.35,b)))
+ put(0,.009,-z,.14,.015,2.7,0xfff7de)
+ }
  scene.add(bulbs)
  const clothes=[0xe54745,0x225bb5,0xffb31a,0x078679,0xa14b98,0xffeee1]
  const parts=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),20*4)
@@ -196,18 +271,19 @@ function game(data){
  const up=new T.Vector3(0,1,0)
 
  const walks=roads.filter(s=>s.len>25&&s.r>=3).sort((a,b)=>Math.hypot(a.x,a.n)-Math.hypot(b.x,b.n))
- const crossings=stops.filter(s=>s.r>=4).sort((a,b)=>Math.hypot(a.x,a.n)-Math.hypot(b.x,b.n))
+ const crossings=stops.filter(s=>s.crossing).sort((a,b)=>Math.hypot(a.x,a.n)-Math.hypot(b.x,b.n))
  function updatePeople(){
  for(let i=0;i<20;i++){
  const across=i%2===0
  const s=across?crossings[i/2]:walks[(i-1)*2]
- const t=(elapsed+(s.offset||0))%21
- const d=across?-4.6:2+(s.len-4)*(.5+.5*Math.sin(elapsed*.09+i))
- const direction=Math.floor((elapsed+(s.offset||0))/21)%2?-1:1
- const side=across?direction*(s.r+.6)*(T.MathUtils.clamp((t-13)/4,0,2)-1):-s.r-.8
+
+ const d=across?s.crossing:2+(s.len-4)*(.5+.5*Math.sin(elapsed*.09+i))
+ const direction=across&&s.reverse?-1:1
+ const side=across?direction*(s.r+.6)*(s.progress*2-1):-s.r-.8
  const p=new T.Vector3(s.x+s.ux*d+s.un*side,0,-s.n-s.un*d+s.ux*side)
- person(i,p,across?s.a-Math.PI/2:s.angle,!across||s.phase===2)
+ person(i,p,across?s.a-Math.PI/2:s.angle,!across||(s.progress>0&&s.progress<1))
  }
+ heads.instanceMatrix.needsUpdate=parts.instanceMatrix.needsUpdate=true
  }
  let elapsed=0,notice=0,score=100
  $('score').textContent='100点'
@@ -216,6 +292,9 @@ function game(data){
  stops.forEach((stop,i)=>{
  const t=(elapsed+stop.offset)%21
  const phase=t<10?0:t<13?1:2
+ // 赤の前後に半秒ずつ余裕を取り、次の周期は反対岸から渡る。
+ stop.reverse=Math.floor((elapsed+stop.offset)/21)%2
+ stop.progress=phase===2?T.MathUtils.clamp((t-13.5)/7,0,1):0
  if(stop.phase!==phase){
  stop.phase=phase
  for(let j=0;j<3;j++)bulbs.setColorAt(i*3+j,j===phase?lit[j]:dark)
@@ -257,23 +336,6 @@ function game(data){
  keep(0,y+7,0,w+9,i===3?6:3.5,w*.81+9,0x283951,taper)
  }
  }
- // 線路の各区間に始点からの距離を付け、同じ線上で車体を動かす。
- const rails=[]
- const tracks=(data.tracks||[]).map(line=>{
- let length=0
- const segments=[]
- for(let i=1;i<line.length;i++){
- const [x,n]=line[i-1],dx=line[i][0]-x,dn=line[i][1]-n
- const len=Math.hypot(dx,dn),angle=Math.atan2(-dx,dn)
- rails.push({x,n,ux:dx/len,un:dn/len,len,r:3})
- const rail=local([x,n,angle])
- rail(0,.035,-len/2,3.25,.045,len+.18,0x838689)
- for(const side of [-1,1])rail(.72*side,.07,-len/2,.105,.04,len+.1,0x333e48)
- segments.push({x,n,dx,dn,len,angle,start:length})
- length+=len
- }
- return {segments,length}
- })
  for(const [g,items] of batches){
  const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({fog:g!==distant&&g!==taper}),items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
