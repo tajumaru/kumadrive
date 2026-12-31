@@ -467,6 +467,60 @@ function game(data){
  tower(53,13,1,2,0x172639)
  }
  }
+ // OSM の交差点座標と道路名。熊本高森線のこの区間はコースの通称で表示。
+ // 行き先は build_city.py と同じく水道町から東・北への距離（m）。
+ const station=['熊本駅',-2295,-1312],castle=['熊本城',...data.castle]
+ const shrine=['藤崎宮',214,742],karashima=['辛島町',-747,-360]
+ function sign(east,north,along,streetName,destinations,height=5){
+ const stop=stops.find(s=>s.x===east&&s.n===north)
+ if(!stop)return
+ const {a,ux,un,r}=stop
+ const side=-r-1
+ const x=east+ux*along+un*side,n=north+un*along-ux*side
+ const put=local([x,n,a])
+ const canvas=document.createElement('canvas')
+ canvas.width=512;canvas.height=512
+ const ctx=canvas.getContext('2d')
+ ctx.textBaseline='middle'
+ ctx.textAlign='center'
+ ctx.fillStyle='#0648a5'
+ ctx.fillRect(0,0,512,512)
+ ctx.strokeStyle='white';ctx.lineWidth=6
+ ctx.strokeRect(10,10,492,250)
+ ctx.fillStyle='white'
+ ctx.font='bold 100px sans-serif'
+ destinations.forEach(([label,tx,tn],i)=>{
+ const y=78+i*116
+ ctx.fillText(label,310,y,350)
+ // 進行方向が上、運転席から見た右が右。行き先への直線をこの二軸に投影。
+ const dx=tx-x,dn=tn-n
+ ctx.save()
+ ctx.translate(76,y)
+ ctx.rotate(Math.atan2(dx*un-dn*ux,dx*ux+dn*un))
+ ctx.beginPath()
+ ctx.moveTo(0,47);ctx.lineTo(0,-43)
+ ctx.moveTo(-34,-9);ctx.lineTo(0,-43);ctx.lineTo(34,-9)
+ ctx.lineWidth=16;ctx.stroke()
+ ctx.restore()
+ })
+ ctx.fillRect(5,275,502,232)
+ ctx.fillStyle='#073777'
+ ctx.fillText(data.name,256,334,475)
+ ctx.fillRect(18,389,476,4)
+ ctx.fillText(streetName,256,450,475)
+ const face=new T.Mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
+ face.rotation.y=a
+ face.position.set(x+un*1.45-ux*.1,height,-n+ux*1.45+un*.1)
+ scene.add(face)
+ put(0,(height+1.8)/2,0,.17,height+1.8,.17,0x697987)
+ put(1.45,height,0,4,4,.16,0x8c9aa5)
+ }
+ sign(0,0,-5,'国道3号',[castle,station],4.3)
+ sign(-240.2,80,-6,'駕町通り',[castle,station])
+ sign(-286.8,102,-7,'下通',[castle,karashima])
+ sign(-235.7,93.9,-6,'上通',[shrine,station])
+ sign(-5.1,17,-6,'国道3号',[shrine,karashima])
+
  // 走行範囲と同じ四辺で車道と歩道をまとめて切る。
  renderer.localClippingEnabled=true
  const edges=[new T.Plane(new T.Vector3(1,0,0),-west),new T.Plane(new T.Vector3(-1,0,0),east),
