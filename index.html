@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>通町筋 | KUMAMOTO DRIVE</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#84ceff;color:white;font:bold 14px system-ui;overflow:hidden}
+canvas{position:absolute;inset:0;z-index:-2}
+header,footer{position:absolute;left:50%;transform:translateX(-50%);width:min(94%,620px)}
+header{top:max(12px,env(safe-area-inset-top));background:#0c1c30ed;padding:13px 16px;border-radius:17px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:9px;box-shadow:0 5px 18px #14283733}
+small{font-size:10px;letter-spacing:2px;color:#c2fc51}
+b{font-size:21px;display:block}
+#speed{font:italic 900 42px Arial;letter-spacing:-2px}
+.track{height:5px;background:#405064;border-radius:9px;overflow:hidden}
+#bar{background:#c2fc51;height:100%;width:0}
+#leftover{font-size:12px;text-align:right}
+footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:1fr 1.1fr 1.25fr 1fr;gap:7px}
+button,select{font:bold 15px system-ui;color:white;background:#101f32e8;border:1px solid #ffffff66;border-radius:17px;height:clamp(54px,11vh,92px);box-shadow:0 4px 0 #081626;cursor:pointer}
+button.down{transform:translateY(4px);box-shadow:none;filter:brightness(1.5)}
+[data-k=a],#retry{background:#bdff47;color:#122335}
+[data-k=b]{background:#b83745}
+.arrow{font-size:27px}
+a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:0 1px 3px black}
+#msg{position:absolute;bottom:calc(15vh + env(safe-area-inset-bottom) + 12px);left:50%;transform:translateX(-50%);background:#102039dc;padding:7px 15px;border-radius:20px;white-space:nowrap}
+#msg:empty{display:none}
+dialog{background:#102039;color:white;border:none;border-radius:20px;text-align:center;padding:28px;min-width:250px}
+dialog::backdrop{background:#09233977}
+#retry,select{height:48px;width:100%}
+@media(max-height:500px){header{width:280px;left:10px;transform:none;top:6px;padding:6px 10px;gap:2px}#speed{font-size:26px}b{font-size:16px}footer{width:97%;max-width:none;grid-template-columns:70px 98px 1fr 98px 70px}footer button:nth-child(3){grid-column:4}#msg{bottom:20px;font-size:11px}}
+</style>
+<header><div><small>KUMAMOTO DRIVE</small><b id="title"></b><select id="picker" hidden></select></div><div><span id="speed">0</span> km/h</div><div class="track"><div id="bar"></div></div><div id="leftover"></div></header>
+<div id="msg">読み込み中…</div>
+<footer><button class="arrow" data-k="l" aria-label="左">◀</button><button data-k="b">ブレーキ</button><button data-k="a">アクセル</button><button class="arrow" data-k="r" aria-label="右">▶</button></footer>
+<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+<dialog id="finish"><small>FINISH</small><h1 id="time"></h1><button id="retry">もう一度</button></dialog>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+const builtin={"name":"通町筋","start":"水道町","end":"辛島町方面","seed":485,"source":"© OpenStreetMap contributors, ODbL 1.0","ways":[66444559,1338538544,188409334],"points":[{"lat":32.802176,"lon":130.7130651,"x":0,"y":0,"s":0},{"lat":32.802205,"lon":130.7129633,"x":-9.515,"y":3.225,"s":10.046},{"lat":32.8022882,"lon":130.7126711,"x":-36.825,"y":12.476,"s":38.881},{"lat":32.8024187,"lon":130.7122098,"x":-79.939,"y":26.987,"s":84.372},{"lat":32.8025224,"lon":130.7118396,"x":-114.54,"y":38.518,"s":120.843},{"lat":32.8027059,"lon":130.7111777,"x":-176.403,"y":58.922,"s":185.985},{"lat":32.8028137,"lon":130.7107894,"x":-212.695,"y":70.909,"s":224.205},{"lat":32.8028954,"lon":130.7104948,"x":-240.23,"y":79.994,"s":253.199},{"lat":32.8029732,"lon":130.7102657,"x":-261.642,"y":88.645,"s":276.293},{"lat":32.8030337,"lon":130.7101128,"x":-275.933,"y":95.372,"s":292.088},{"lat":32.8030934,"lon":130.7099966,"x":-286.793,"y":102.01,"s":304.817},{"lat":32.8031602,"lon":130.7098752,"x":-298.14,"y":109.438,"s":318.378},{"lat":32.8032511,"lon":130.7097477,"x":-310.056,"y":119.546,"s":334.004},{"lat":32.8033643,"lon":130.7096019,"x":-323.683,"y":132.133,"s":352.555},{"lat":32.8034594,"lon":130.7094673,"x":-336.264,"y":142.708,"s":368.989},{"lat":32.8038152,"lon":130.7089741,"x":-382.36,"y":182.271,"s":429.736},{"lat":32.8038221,"lon":130.7089645,"x":-383.257,"y":183.038,"s":430.916},{"lat":32.8040287,"lon":130.7086483,"x":-412.81,"y":206.011,"s":468.348},{"lat":32.8040972,"lon":130.7085157,"x":-425.204,"y":213.628,"s":482.895},{"lat":32.8041156,"lon":130.7084624,"x":-430.185,"y":215.674,"s":488.28},{"lat":32.8041283,"lon":130.7084099,"x":-435.092,"y":217.086,"s":493.386},{"lat":32.8041325,"lon":130.7083579,"x":-439.952,"y":217.553,"s":498.269},{"lat":32.8041257,"lon":130.7083177,"x":-443.709,"y":216.797,"s":502.101},{"lat":32.8041138,"lon":130.7082759,"x":-447.616,"y":215.474,"s":506.226},{"lat":32.8040792,"lon":130.7082169,"x":-453.13,"y":211.626,"s":512.95},{"lat":32.8037205,"lon":130.7078731,"x":-485.263,"y":171.741,"s":564.169},{"lat":32.802868,"lon":130.7070559,"x":-561.642,"y":76.947,"s":685.905},{"lat":32.8024727,"lon":130.7067398,"x":-591.186,"y":32.992,"s":738.866},{"lat":32.8013751,"lon":130.7057699,"x":-681.836,"y":-89.056,"s":890.896},{"lat":32.8011877,"lon":130.705574,"x":-700.146,"y":-109.894,"s":918.635},{"lat":32.8010372,"lon":130.705485,"x":-708.464,"y":-126.629,"s":937.323},{"lat":32.8008821,"lon":130.7054282,"x":-713.773,"y":-143.875,"s":955.368}]}
+async function load(){
+ const q=new URLSearchParams(location.search), key=q.get('course')||'torichosuji'
+ if(!/^[\w-]+$/.test(key))throw Error('コース名を確認してください')
+ if(location.protocol==='file:')return builtin
+ const dir=await fetch('courses/').then(r=>r.text()).catch(()=>'')
+ const names=[...new Set(['torichosuji',key,...Array.from(dir.matchAll(/href=["']([\w-]+)\.json["']/g),m=>m[1])])]
+ const courses=await Promise.all(names.map(async n=>{
+ try{return await (await fetch('courses/'+n+'.json')).json()}catch{return n==='torichosuji'?builtin:null}
+ }))
+ names.forEach((n,i)=>{if(courses[i])$('picker').add(new Option(courses[i].name,n,false,n===key))})
+ if($('picker').length>1){$('picker').hidden=false;$('title').hidden=true}
+ $('picker').onchange=e=>location.search='?course='+e.target.value
+ return courses[names.indexOf(key)]
+}
+load().then(game).catch(e=>{$('msg').textContent='読み込み失敗。通信とコースを確認してください';console.error(e)})
+function game(data){
+ const T=THREE,P=data.points,L=P.at(-1).s
+ $('title').textContent=data.name;document.title=data.name+' | KUMAMOTO DRIVE'
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,420),renderer=new T.WebGLRenderer({antialias:true})
+ document.body.append(renderer.domElement)
+ function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+ window.onresize=resize;resize()
+ scene.background=new T.Color(0x75caff);scene.fog=new T.FogExp2(0xd7edfa,.008)
+ scene.add(new T.HemisphereLight(0xfffaff,0xb3bfd8,1.7))
+ const sun=new T.DirectionalLight(0xffefd2,2);sun.position.set(5,10,3);scene.add(sun)
+ function point(s){
+ let i=1;while(i<P.length-1&&P[i].s<s)i++
+ const a=P[i-1],b=P[i],f=(s-a.s)/(b.s-a.s)
+ return new T.Vector3(a.x+(b.x-a.x)*f,0,-a.y-(b.y-a.y)*f)
+ }
+ function pose(s,x=0,h=0){
+ const v=point(s+5).sub(point(s-5)).normalize(),p=point(s)
+ p.x-=v.z*x;p.z+=v.x*x;p.y=h
+ return [p,Math.atan2(-v.x,-v.z)]
+ }
+ const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
+ function block(p,y,w,h,d,c,geo=cube){
+ if(!batches.has(geo))batches.set(geo,[])
+ const m=new T.Matrix4().makeRotationY(y).scale(new T.Vector3(w,h,d)).setPosition(p)
+ batches.get(geo).push([m,new T.Color(c)])
+ }
+ const put=(s,x,h,...args)=>block(...pose(s,x,h),...args)
+ function strip(x,w,h,c){
+ const a=[],idx=[]
+ for(let s=-40,i=0;s<L+130;s+=2,i+=2){
+ for(const dx of [-w/2,w/2])a.push(...pose(s,x+dx,h)[0].toArray())
+ if(i)idx.push(i-2,i-1,i,i,i-1,i+1)
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(idx)
+ scene.add(new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide})))
+ }
+ strip(0,26,-.02,0xc8c4bb);strip(0,12,0,0x424c5b)
+ put(0,0,-.65,4000,1,4000,0x97ae88)
+ let seed=data.seed
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ for(const k of [-1,1]){
+ strip(k*5.6,.16,.02,0xffffff);strip(k*6.3,.46,.03,0x919aa6)
+ for(let s=-20;s<L+90;s+=9)put(s,k*2.85,.02,.14,.025,4,0xffffff)
+ for(let s=-25;s<L+100;s+=16){
+ put(s,k*7.45,1.6,.32,3.2,.32,0x694635)
+ put(s,k*7.45,4,3,4,3,rand()<.5?0x55a243:0x388960,leaf)
+ put(s,k*7.45,.08,1.9,.18,3,0x63875a)
+ put(s+7,k*6.65,3.65,.13,7.3,.13,0x455262)
+ put(s+7,k*5.75,7.3,2,.15,.32,0x506071)
+ }
+ for(let s=-20;s<L+120;){
+ const d=11+rand()*14,h=10+Math.floor(rand()*9)*3,c=[0xe9dbc5,0xb6cbd4,0xf3eee6,0x9eaabb,0xcc9981][Math.floor(rand()*5)]
+ const [p,y]=pose(s,k*16)
+ function part(x,b,z,w,t,l,color){block(new T.Vector3(-k*x,b,z).applyAxisAngle(new T.Vector3(0,1,0),y).add(p),y,w,t,l,color)}
+ part(0,h/2,0,10,h,d,c);part(0,h,0,10.4,.5,d+.3,0xe1e6eb)
+ part(5,1.6,0,.15,3,d-.6,0x25405a)
+ part(5.4,3.4,0,1.4,.7,d,[0xec5949,0x159399,0xffb738,0x3461aa][Math.floor(rand()*4)])
+ for(let j=5;j<h-1;j+=3)for(let z=1.6-d/2;z<d/2-1;z+=2.5)part(5,j,z,.16,1.75,2.1,rand()<.75?0x396080:0x76a3bd)
+ s+=d+2+rand()*5
+ }
+ }
+ for(let i=0;i<24;i++)for(let j=0;j<4;j++)put(L-j*.5,i*.5-5.75,.05,.5,.04,.51,(i+j)%2?0xffffff:0x101521)
+ for(const [g,items] of batches){
+ const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial(),items.length)
+ items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
+ }
+ const car=new T.Group();scene.add(car)
+ function box(x,y,z,w,h,d,color){
+ const m=new T.Mesh(cube,new T.MeshLambertMaterial({color}));m.position.set(x,y,z);m.scale.set(w,h,d);car.add(m);return m
+ }
+ const gold=0xffb400,black=0x121b29
+ box(0,.06,0,2.14,.04,4.35,0x252d39)
+ box(0,.57,0,1.98,.69,4.16,gold);box(0,1.12,.15,1.71,.55,2.34,0x19344d)
+ box(0,1.41,.14,1.73,.1,2.24,gold);box(0,1.13,1.33,1.63,.54,.1,black).rotation.x=-.48
+ box(0,.74,2.09,1.94,.29,.08,black);box(0,.3,2.08,1.89,.19,.12,black)
+ box(0,.62,2.15,.48,.23,.03,0xffffff);box(0,.98,1.99,2,.07,.3,black)
+ const lamps=[]
+ for(const k of [-1,1]){
+ for(const z of [-1.34,1.34])box(k*.94,.37,z,.21,.69,.74,black)
+ box(k*1.04,1,-.79,.29,.14,.24,gold)
+ lamps.push(box(k*.64,.77,2.15,.58,.15,.04,0xff192b))
+ box(k*.8,1.14,1.32,.12,.58,.16,gold).rotation.x=-.48
+ }
+ const held=new Map();let aLatch=false
+const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values()].includes(k)
+ function set(id,k){if(k)held.set(id,k);else held.delete(id)
+ document.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('down',pressed(b.dataset.k)))}
+ document.querySelectorAll('[data-k]').forEach(b=>{
+ if(b.dataset.k==='a'){b.onpointerdown=e=>{e.preventDefault();aLatch=!aLatch;b.classList.toggle('down',aLatch)};return}
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);set(e.pointerId,b.dataset.k)}
+ b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>set(e.pointerId)
+ })
+ const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
+ onkeydown=e=>{if(keys[e.key])set(e.key,keys[e.key])};onkeyup=e=>set(e.key)
+ onblur=()=>{held.clear();set(null)}
+ oncontextmenu=()=>false
+ let s,v,x,steer,start,last,done
+ function reset(){s=v=x=steer=start=0;last=performance.now();done=false;aLatch=false;document.querySelector('[data-k="a"]').classList.remove('down');onblur();$('finish').close()}
+ $('retry').onclick=reset;$('finish').oncancel=e=>e.preventDefault();reset()
+ function frame(now){
+ requestAnimationFrame(frame);if(done)return
+ const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
+ if(!start&&pressed('a'))start=now
+ if(pressed('b')&&aLatch){aLatch=false;document.querySelector('[data-k="a"]').classList.remove('down')}
+ const off=Math.abs(x)>5.6
+ v=T.MathUtils.clamp(v+dt*(pressed('b')?-18:off&&v>5?-15:pressed('a')?8.8:-3),0,off&&v<=5?5:36)
+ steer+=((pressed('r')-pressed('l'))-steer)*(1-Math.exp(-10*dt))
+ x=T.MathUtils.clamp(x+steer*Math.min(6,v*.58)*dt,-6.65,6.65);s=Math.min(L,s+v*dt)
+ const [pos,yaw]=pose(s,x);car.position.copy(pos);car.rotation.y=yaw-steer*.14*Math.min(1,v/5)
+ lamps.forEach(l=>l.material.emissive.set(pressed('b')?0xff3030:0x990000))
+ const wide=cam.aspect>1,back=wide?8:9.5
+ cam.position.copy(pose(s-back,x*.86,wide?3.55:4.15)[0])
+ cam.lookAt(pose(s+8,x*.78,wide?.27:.6)[0])
+ cam.fov=(wide?51:61)+v*.32;cam.updateProjectionMatrix()
+ $('speed').textContent=Math.round(v*3.6);$('bar').style.width=s/L*100+'%'
+ $('leftover').textContent='残り '+Math.round(L-s)+' m'
+ $('msg').textContent=!start?'アクセルをタップでスタート':off?'路肩で減速中':s>L-100?'まもなくゴール':''
+ renderer.render(scene,cam)
+ if(s>=L){done=true;$('msg').textContent='';$('time').textContent=((now-start)/1000).toFixed(2)+' 秒';$('finish').showModal()}
+ }
+ requestAnimationFrame(frame)
+}
+</script></html>
