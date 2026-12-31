@@ -697,7 +697,28 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  })
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{if(keys[e.key])set(e.key,keys[e.key])};onkeyup=e=>set(e.key)
- onblur=()=>{held.clear();set(null)}
+ const view=renderer.domElement
+ let swipe=null,turn=0
+ view.onpointerdown=e=>{
+ if(patrol.parent||swipe||e.button!==0)return
+ view.setPointerCapture(e.pointerId)
+ swipe=e
+ }
+ view.onpointercancel=view.onlostpointercapture=e=>{
+ if(swipe?.pointerId===e.pointerId)swipe=null
+ }
+ view.onpointerup=e=>{
+ if(swipe?.pointerId!==e.pointerId)return
+ const dx=e.clientX-swipe.clientX,dy=e.clientY-swipe.clientY
+ const duration=e.timeStamp-swipe.timeStamp
+ swipe=null
+ if(duration>400||Math.abs(dx)<36||Math.abs(dx)<1.5*Math.abs(dy))return
+ // 同方向は残りの角度に足し、逆方向ならすぐ切り返す。
+ const dir=Math.sign(dx)
+ turn=dir*(Math.max(0,dir*turn)+Math.PI/2)
+ }
+ function clearTurn(){swipe=null;turn=0}
+ onblur=()=>{clearTurn();held.clear();set(null)}
  oncontextmenu=()=>false
 
  let boundaryMessage=""
@@ -709,6 +730,7 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  const topSpeed=50/3.6
  const patrol=new T.Group()
  function restart(){
+ clearTurn()
  car.remove(patrol)
  arrival=0
  x=departure.x-departure.ux*setback
@@ -730,6 +752,7 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  }
  $('restart').onclick=restart
  function arrest(){
+ clearTurn()
  v=0
  document.querySelector('footer').style.display='none'
  car.add(patrol)
@@ -775,10 +798,20 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  const acceleration=brake?-(coast+3.5*brake):pressed('a')?2.75-.12*v:-coast
  v=off&&v>5&&!brake?Math.max(5,v-15*dt)
    :T.MathUtils.clamp(v+dt*acceleration,0,off&&!brake?5:topSpeed)
- steer+=((pressed('r')-pressed('l'))-steer)*(1-Math.exp(-10*dt))
+ const right=pressed('r'),left=pressed('l')
+ if(right||left)turn=0
+ const rate=Math.min(1.65,.35+v*.13)
+ if(turn){
+ steer=0
+ const step=Math.sign(turn)*Math.min(Math.abs(turn),dt*Math.max(1.2,rate))
+ yaw-=step
+ turn-=step
+ }else{
+ steer+=((right-left)-steer)*(1-Math.exp(-10*dt))
+ yaw-=steer*dt*rate
+ }
 
  const previous=nose
- yaw-=steer*dt*Math.min(1.65,.35+v*.13)
  const ux=-Math.sin(yaw),un=Math.cos(yaw)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
  const X=T.MathUtils.clamp(nextX,west,east)
