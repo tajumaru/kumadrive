@@ -1304,25 +1304,48 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(signal*(fn*ux-fx*un)<.55||cost>=best)continue
  if(goal&&(guidedTurn?.b!==b||guidedTurn.c!==road.ends[sign>0?1:0]))continue
  best=cost
- exitLane={b,ux,un,left:laneOffset(road)}
+ const width=2*Math.min(s.r,road.r)
+ // すれ違いに余裕のない出口は中央寄りを狙い、内側の角から20cm離す。
+ const left=road.r<2?signal*.2:laneOffset(road)
+ exitLane={b,ux,un,width,left,entryDot:fx*ux+fn*un}
  }
  }
- function assist(target,radius){
+ function assist(target,radius,step=0){
  if(!signal||target*signal<=0||steer*signal<=0||!v||hazard)return steer
  const fx=-Math.sin(yaw),fn=Math.cos(yaw)
  if(!exitLane)findExit(fx,fn)
  if(!exitLane)return steer
- const {b,ux,un,left}=exitLane
+ const {b,ux,un,left,width}=exitLane
  if(gap(b,{x,n})>14){exitLane=null;return steer}
  if(goal&&(guidedTurn?.b!==b||guidedTurn.side!==signal))return steer
  // 左車線に接する円では、車線までの距離 = 半径 × (1 - cos 残り角)。
  const remaining=signal*(fn*ux-fx*un)
  if(remaining<=0)return steer
  const distance=-signal*((n-b.n)*ux-(x-b.x)*un-left)
- const ideal=radius*(1-fx*ux-fn*un)/Math.max(.5,distance)
- // 入力が弱ければ補正も弱くし、出口では徐々に手を離す。
- const weight=.4*Math.min(1,Math.abs(target)*2,remaining*4)
- return steer+weight*(signal*Math.min(1,ideal)-steer)
+ const narrow=width<5
+ const dot=fx*ux+fn*un
+ const ideal=radius*(1-dot)/Math.max(narrow ? .025 : .5,distance)
+ let aim=Math.min(1,ideal)
+ let weight=.4*Math.min(1,Math.abs(target)*2,remaining*4)
+ if(narrow){
+ // 軽の最小半径はUターンと同じ。高速時は通常の半径から最大2.2mだけ縮める。
+ const lock=radius/Math.max(3.65,width+.1,radius-2.2)
+ // 進入方向のままなら、弧が出口に接する位置まで直進する。
+ aim=ideal<lock&&dot<=exitLane.entryDot?0:Math.min(lock,ideal)
+ weight=Math.min(1,Math.abs(target)*2,remaining*12)
+ }
+ const corrected=steer+weight*(signal*aim-steer)
+ // 走行処理と同じ半角で次の位置を求め、ゲームの路肩判定と同じ車体中心を確認する。
+ const delta=-corrected*step/radius
+ const X=x-step*Math.sin(yaw+delta/2),N=n+step*Math.cos(yaw+delta/2)
+ if(!contains(b.roads,X,N))return steer
+ if(!narrow)return corrected
+ // 小道は車体の四隅と両側面の中央も道路に収める。
+ const sin=Math.sin(yaw+delta),cos=Math.cos(yaw+delta)
+ for(const a of [-1.7,0,1.7])for(const w of [-.75,.75]){
+ if(!contains(b.roads,X-a*sin+w*cos,N+a*cos+w*sin))return steer
+ }
+ return corrected
  }
  let refusedUntil=0
  function planTurn(){
@@ -1950,7 +1973,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  // 走行距離に応じて向きを変え、高速では旋回半径を広げる。
  if(signal&&(signalYaw-yaw)*signal>.7&&Math.abs(target)<.05)indicate(0)
  const radius=3.65+.065*v*v
- const delta=-assist(target,radius)*v*dt/radius
+ const delta=-assist(target,radius,v*dt)*v*dt/radius
  const ux=-Math.sin(yaw+delta/2),un=Math.cos(yaw+delta/2)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
  const X=T.MathUtils.clamp(nextX,west,east)
