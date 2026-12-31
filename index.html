@@ -391,6 +391,44 @@ function game(data){
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
  drape(tri.map(i=>new T.Vector3(ring[i].x,-.11,-ring[i].y)),0x92bc83)
  }
+ const fukuda={name:'福田病院',x:-1337,n:-258}
+ const center={name:'熊本医療センター',x:-1131,n:196}
+ // 道路側から見て左端→右端。建物は地上輪郭の先頭座標で識別。
+ const hospitals=[
+ [fukuda,-1323.1,-229.7,[-1350,-249.5,-1325.2,-251.1],[-1348.4,-218,-1350,-249.5]],
+ [fukuda,-1341.6,-171.6,[-1353.2,-208.8,-1322.3,-223.5]],
+ [center,-1182,262.6,[-1177,191.7,-1141.3,186.9],[-1191,175.1,-1195.9,138.8]]
+ ]
+ function hospitalPanel(label,x,n,a,base,y,w,h,guide=false){
+ const canvas=document.createElement('canvas')
+ canvas.width=1024;canvas.height=192
+ const ctx=canvas.getContext('2d')
+ const ink=guide?'white':'#006364'
+ ctx.fillStyle=guide?'#0648a5':'white'
+ ctx.fillRect(0,0,1024,192)
+ ctx.strokeStyle=ctx.fillStyle=ink
+ ctx.lineWidth=7;ctx.strokeRect(9,9,1006,174)
+ ctx.textBaseline='middle';ctx.textAlign='center'
+ ctx.font='bold 142px sans-serif'
+ ctx.translate(512,100)
+ ctx.scale(958/ctx.measureText(label).width,1)
+ ctx.fillText(label,0,0)
+ const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
+ panel.rotation.y=a
+ panel.position.set(x+.22*Math.sin(a),base+y,-n+.22*Math.cos(a))
+ scene.add(panel)
+ local([x,n,a],base)(0,y,0,w,h,.36,guide?0x8c9aa5:0x007c81)
+ }
+ // 左の路肩から車道上へ張り出す青い案内板。
+ function hospitalGuide(site,x,n,dx,dn,side,arrow){
+ const a=Math.atan2(-dx,dn),base=ground(x,n)
+ const put=local([x,n,a],base)
+ put(-side,3,0,.18,6,.18,0x697987)
+ put(-side/2,6,0,side,.17,.17,0x697987)
+ hospitalPanel(arrow+' '+site.name,x,n,a,base,6,side*2,1.48,true)
+ }
+ hospitalGuide(fukuda,-1459,-251.3,1,-.055,4.7,'↑')
+ hospitalGuide(center,-1184,129.6,1,-.238,3.4,'↖')
  for(const row of data.buildings||[]){
  let [h,...coords]=row
  const ring=[]
@@ -507,7 +545,31 @@ function game(data){
  })
  bottom=top
  }
- if(tsuruya){
+ const hospital=hospitals.find(([,e,b])=>coords[0]===e&&coords[1]===b)
+ if(hospital){
+ // 福田病院の南棟は道と平行なので、西から見える袖看板も付ける。
+ if(coords[0]===-1323.1){
+ local([-1337,-249.9,0],foundation)(0,9.2,.45,.28,1,.95,0x697987)
+ hospitalPanel(fukuda.name,-1337,-252.9,-Math.PI/2,foundation,9.2,4.4,1.65)
+ }
+ const white=0xf6faf9,glass=0x41738a,teal=0x007c81
+ band(4,white);band(4.45,teal);band(h,white)
+ ring.forEach((a,i)=>{
+ const b=ring[(i+1)%ring.length],w=a.distanceTo(b)
+ const put=local([a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x)],foundation)
+ for(let j=2;j<w-1.4;j+=4)
+ for(let y=6;y<h-1;y+=3.6)put(j,y,.04,2.65,1.7,.12,glass,distant)
+ })
+ for(const [e,b,E,B] of hospital.slice(3)){
+ const a=Math.atan2(B-b,E-e),x=(e+E)/2,n=(b+B)/2
+ const put=local([x,n,a],foundation)
+ put(0,1.8,.15,10,3.6,.4,glass)
+ for(const j of [-5,-2,0,2,5])put(j,1.8,.4,.22,3.6,.3,white)
+ put(0,3.65,1.6,12,.55,3.6,teal)
+ for(const j of [-5,5])put(j,1.8,3,.4,3.6,.4,white)
+ hospitalPanel(hospital[0].name,x,n,a,foundation,6.4,hospital[0]===center?29:19,3.6)
+ }
+ }else if(tsuruya){
  const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
  const front=local([x,n,Math.atan2(dn,dx)],foundation),w=Math.hypot(dx,dn)
  const ivory=0xf4e7ce,stone=0xd0b69b,glass=0x284054
@@ -1556,6 +1618,16 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  obj.position.set(x,ground(x,n)+base,-n)
  obj.rotation.set(Math.atan(slope(ux,un)),a,Math.atan(slope(un,-ux)),'YXZ')
  }
+ function hospitalMessage(ux,un){
+ if(v<=0)return ''
+ for(const site of [fukuda,center]){
+ const dx=site.x-x,dn=site.n-n,d=Math.hypot(dx,dn)
+ if(d>150||d<4)continue
+ // 入口前の道路へ向かう場合だけ。曲がり道では少し余裕を持たせる。
+ if(dx*ux+dn*un>.65*d)return 'まもなく '+site.name
+ }
+ return ''
+ }
  function frame(now){
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
  if(streetMap.open){requestAnimationFrame(frame);return}
@@ -1634,7 +1706,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
+ $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':hospitalMessage(ux,un))
  renderer.render(scene,cam)
  }
  restart()
