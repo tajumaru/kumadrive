@@ -198,6 +198,7 @@ function game(data){
  // 全棟の壁・窓・屋上をひとつの頂点列にまとめる。
  const distant=new T.BoxGeometry()
  const vertices=[],colors=[]
+ const crown=new T.DodecahedronGeometry(.5),gardenVertices=[],gardenColors=[]
  function face(color,...points){
  const c=new T.Color(color)
  for(const [p,y] of points){
@@ -212,6 +213,40 @@ function game(data){
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
+ let bottom=0
+ // サクラマチ。地図の外周を各段で縮め、元の高さに庭園まで収める。
+ if(coords[0]===-910.6&&coords[1]===-148.1){
+ const startVertex=vertices.length
+ const center=new T.Vector2(-885,-219)
+ const front=local([-839.7,-270,1.41])
+ const glass=0x28607a,ivory=0xfff4dc
+ for(let level=0;level<3;level++){
+ const base=h*level/3,top=h*(level+1)/3
+ bottom=base
+ band(top-.85,glass)
+ band(top-.45,ivory)
+ band(top,0x478635)
+ for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
+ face(0x80b948,...tri.map(i=>[ring[i],top]))
+ // 長い辺に沿って低木を並べる。
+ ring.forEach((a,i)=>{
+ const b=ring[(i+1)%ring.length],count=Math.floor(a.distanceTo(b)/5)
+ for(let j=0;j<count;j++){
+ const p=a.clone().lerp(b,(j+.5)/count).lerp(center,.04)
+ block(new T.Vector3(p.x,top+.12,-p.y),0,3.3,1.9,3.3,j%2?0x438739:0x689e36,crown)
+ }
+ })
+ for(const p of ring)p.lerp(center,.23)
+ }
+ // 辛島公園側のガラスの入口とひさし。
+ front(8,1.12,2.5,19,2.24,3,0x17394e)
+ for(let i=0;i<=16;i+=2)front(i,1.12,4.02,.14,2.24,.16,ivory)
+ front(8,2.35,3.5,22,.3,5,ivory)
+ // 熊本城と一緒に遠くからも見えるように描く。
+ gardenVertices.push(...vertices.splice(startVertex))
+ gardenColors.push(...colors.splice(startVertex))
+ continue
+ }
  // 電車通りに長い正面を向ける市役所。低層部の上に窓の連なる本庁舎を置く。
  if(coords[0]===-522.4&&coords[1]===87.9){
  const hall=local([-470,123,.916]),stone=0xdedbd0,glass=0x35546a
@@ -256,7 +291,6 @@ function game(data){
  if(coords[0]===-726.9&&coords[1]===-323.8)continue
  // 鶴屋本館の通町筋側の西端と東端。
  const tsuruya=coords[0]===-235.3&&coords[1]===67.4
- let bottom=0
  function band(top,color){
  top=Math.min(top,h)
  if(top<=bottom)return
@@ -303,6 +337,8 @@ function game(data){
  vertices.length=colors.length=0
  }
  drawFaces(true)
+ vertices.push(...gardenVertices)
+ colors.push(...gardenColors)
  // 線路の各区間に始点からの距離を付け、同じ線上で車体を動かす。
  const rails=[]
  const tracks=(data.tracks||[]).map(line=>{
@@ -560,7 +596,6 @@ function game(data){
  terrace([[-790,347],[-680,252],[-606,206],[-526,268],[-509,380],[-562,505],[-757,527]],-1,22)
  terrace([[-758,399],[-658,312],[-559,388],[-624,487],[-722,502]],21,14)
  // 二の丸の中央は広場のまま、石垣のふもとに木立を置く。
- const crown=new T.DodecahedronGeometry(.5)
  for(const [e,n] of [[-826,338],[-810,435],[-734,277],[-644,198],[-565,219],[-517,302]]){
  const grove=local([e,n,0])
  for(let i=0;i<5;i++){
