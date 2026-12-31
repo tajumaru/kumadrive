@@ -671,12 +671,28 @@ function game(data){
  ctx.fillText(data.name,256,334,475)
  ctx.fillRect(18,389,476,4)
  ctx.fillText(streetName,256,450,475)
- const face=new T.Mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
+ // 同じ画像を上下に分け、通り名は元の位置と寸法を保つ。
+ const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)})
+ function panel(right,y,forward,width,h,top,bottom){
+ const plane=new T.PlaneGeometry(width,h)
+ const uv=plane.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setY(i,1-(uv.getY(i)?top:bottom)/512)
+ const face=new T.Mesh(plane,material)
  face.rotation.y=a
- face.position.set(x+un*1.45-ux*.1,height,-n+ux*1.45+un*.1)
+ face.position.set(right,y,.1-forward).applyAxisAngle(new T.Vector3(0,1,0),a)
+ face.position.add(new T.Vector3(x,0,-n))
  scene.add(face)
- put(0,(height+1.8)/2,0,.17,height+1.8,.17,0x697987)
- put(1.45,height,0,4,4,.16,0x8c9aa5)
+ put(right,y,-forward,width,h,.16,0x8c9aa5)
+ }
+ const streetHeight=4*(512-275)/512
+ panel(1.45,height-2+streetHeight/2,0,4,streetHeight,275,512)
+ // 歩道の支柱から腕を伸ばし、信号の左に案内板を掲げる。
+ const right=r+1-3.3,forward=-4.7-along
+ const reach=forward+.16
+ put(0,3.2,0,.21,6.4,.21,0x697987)
+ put(0,5.85,-reach/2,.19,.19,reach,0x697987)
+ put(right/2,5.85,-reach,right,.19,.19,0x697987)
+ panel(right,5.85,forward,2.8,1.47,0,270)
  }
  sign(0,0,-5,'国道3号',[castle,station],4.3)
  sign(-240.2,80,-6,'駕町通り',[castle,station])
