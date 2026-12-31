@@ -1235,10 +1235,26 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  const streetMap=$('streetMap'),openMap=$('openMap')
  let parkingMove=null,parked=null,hazard=false,flashStart=0
+ // 左は -1、右は +1。スティックと同じ符号。
+ const blinkers=[$('blinkL'),$('blinkR')]
+ let signal=0,signalYaw=0,exitLane=null,guidedTurn=null
+ function indicate(side){
+ signal=side
+ signalYaw=yaw
+ exitLane=null
+ flashStart=elapsed
+ blinkers.forEach((button,i)=>button.setAttribute('aria-pressed',String(side===2*i-1)))
+ }
+ blinkers.forEach((button,i)=>button.onclick=()=>{
+ if(hazard||parkingMove||patrol.parent)return
+ const side=2*i-1
+ indicate(signal===side?0:side)
+ updateParking()
+ })
  function setHazard(active){
+ indicate(0)
  if(!active)parkingMove=parked=null
  hazard=active
- flashStart=elapsed
  $('hazard').setAttribute('aria-pressed',String(active))
  updateParking()
  }
@@ -1247,8 +1263,16 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  $('hazard').disabled=!!parkingMove?.uturn
  const disabled=!hazard||!!parkingMove||v!==0||!!patrol.parent
  if(openMap.disabled!==disabled)openMap.disabled=disabled
- const lit=hazard&&(elapsed-flashStart)%.8<.4
- for(const lamp of indicators)lamp.material.emissive.set(lit?0xff9500:0)
+ const lit=(elapsed-flashStart)%.8<.4
+ for(const lamp of indicators){
+ const on=lit&&(hazard||signal===Math.sign(lamp.position.x))
+ lamp.material.emissive.set(on?0xff9500:0)
+ }
+ blinkers.forEach((button,i)=>{
+ const disabled=hazard||!!parkingMove
+ if(button.disabled!==disabled)button.disabled=disabled
+ button.classList.toggle('on',lit&&(hazard||signal===2*i-1))
+ })
  }
  // 曲がり角では、今の向きに最も近い前方の道路をたどる。
  function travelRoad(fx,fn){
@@ -1263,6 +1287,43 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  // 道路の中心から左を正とする。車幅と切り返しの余裕を残す。
  const laneOffset=s=>Math.min(s.r/2,1.6)
+ // 進入路の先端で、指定方向に分かれる道を一度だけ選ぶ。
+ function findExit(fx,fn){
+ const s=travelRoad(fx,fn)
+ if(!s)return
+ const dot=s.ux*fx+s.un*fn
+ if(Math.abs(dot)<.9)return
+ if(!network)connect()
+ const b=s.ends[dot>0?1:0]
+ if(b.links.length<3||gap(b,{x,n})>12)return
+ let best=Infinity
+ for(const road of b.roads){
+ const sign=road.ends[0]===b?1:-1
+ const ux=road.ux*sign,un=road.un*sign
+ const cost=Math.abs(fx*ux+fn*un)
+ if(signal*(fn*ux-fx*un)<.55||cost>=best)continue
+ if(goal&&(guidedTurn?.b!==b||guidedTurn.c!==road.ends[sign>0?1:0]))continue
+ best=cost
+ exitLane={b,ux,un,left:laneOffset(road)}
+ }
+ }
+ function assist(target,radius){
+ if(!signal||target*signal<=0||steer*signal<=0||!v||hazard)return steer
+ const fx=-Math.sin(yaw),fn=Math.cos(yaw)
+ if(!exitLane)findExit(fx,fn)
+ if(!exitLane)return steer
+ const {b,ux,un,left}=exitLane
+ if(gap(b,{x,n})>14){exitLane=null;return steer}
+ if(goal&&(guidedTurn?.b!==b||guidedTurn.side!==signal))return steer
+ // 左車線に接する円では、車線までの距離 = 半径 × (1 - cos 残り角)。
+ const remaining=signal*(fn*ux-fx*un)
+ if(remaining<=0)return steer
+ const distance=-signal*((n-b.n)*ux-(x-b.x)*un-left)
+ const ideal=radius*(1-fx*ux-fn*un)/Math.max(.5,distance)
+ // 入力が弱ければ補正も弱くし、出口では徐々に手を離す。
+ const weight=.4*Math.min(1,Math.abs(target)*2,remaining*4)
+ return steer+weight*(signal*Math.min(1,ideal)-steer)
+ }
  let refusedUntil=0
  function planTurn(){
  const fx=-Math.sin(yaw),fn=Math.cos(yaw)
@@ -1317,6 +1378,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(parkingMove||hazard||patrol.parent)return
  const move=planTurn()
  if(!move){refusedUntil=elapsed+1.6;return}
+ indicate(0)
  resetControls()
  steer=brake=refusedUntil=0
  boundaryMessage=''
@@ -1563,11 +1625,13 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const nodes=new Map()
  function node(x,n){
  const key=Math.round(x*10)+','+Math.round(n*10)
- if(!nodes.has(key))nodes.set(key,{x,n,links:[]})
+ if(!nodes.has(key))nodes.set(key,{x,n,links:[],roads:[]})
  return nodes.get(key)
  }
  for(const s of roads){
  const a=node(s.x,s.n),b=node(s.x+s.len*s.ux,s.n+s.len*s.un)
+ a.roads.push(s)
+ b.roads.push(s)
  a.links.push(b)
  b.links.push(a)
  s.ends=[a,b]
@@ -1648,6 +1712,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  spoken=''
  }
  function clearRoute(){
+ guidedTurn=null
  goal=null
  path=[]
  arrived=0
@@ -1662,6 +1727,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  function guide(){
  if(arrived&&elapsed>=arrived)clearRoute()
  if(!goal||elapsed<nextCheck)return
+ guidedTurn=null
  nextCheck=elapsed+.2
  const p=route()
  $('guide').hidden=false
@@ -1685,6 +1751,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const dx=b.x-a.x,dn=b.n-a.n,X=c.x-b.x,N=c.n-b.n
  if(dx*X+dn*N>.82*gap(a,b)*gap(b,c))continue
  const side=dx*N-dn*X>0?'左':'右'
+ guidedTurn={b,c,side:side==='左'?-1:1}
  const lane=meters<=80?'。'+side+'側の車線へ寄ってください':''
  return say('あと'+Math.max(1,Math.round(meters))+'m、'+side+'折です'+lane,
  side+b.x+','+b.n+':'+(meters<=30?0:meters<=80?1:meters<=150?2:3))
@@ -1880,7 +1947,9 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  v=off&&v>5&&!brake?Math.max(5,v-15*dt)
    :T.MathUtils.clamp(v+dt*accel,0,off&&!brake?5:topSpeed)
  // 走行距離に応じて向きを変え、高速では旋回半径を広げる。
- const delta=-steer*v*dt/(3.65+.065*v*v)
+ if(signal&&(signalYaw-yaw)*signal>.7&&Math.abs(target)<.05)indicate(0)
+ const radius=3.65+.065*v*v
+ const delta=-assist(target,radius)*v*dt/radius
  const ux=-Math.sin(yaw+delta/2),un=Math.cos(yaw+delta/2)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
  const X=T.MathUtils.clamp(nextX,west,east)
