@@ -180,6 +180,7 @@ function game(data){
  }
  }
  // 全棟の壁・窓・屋上をひとつの頂点列にまとめる。
+ const distant=new T.BoxGeometry()
  const vertices=[],colors=[]
  function face(color,...points){
  const c=new T.Color(color)
@@ -195,8 +196,25 @@ function game(data){
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
- // 地図に建物としても載っているアーケードと天守は専用の形に置き換える。
- if((coords[0]===-726.9&&coords[1]===-323.8)||(coords[0]===-700.6&&coords[1]===410.8))continue
+ // 電車通りに長い正面を向ける市役所。低層部の上に窓の連なる本庁舎を置く。
+ if(coords[0]===-522.4&&coords[1]===87.9){
+ const hall=local([-470,123,.916]),stone=0xdedbd0,glass=0x35546a
+ hall(0,6,0,106,12,43,stone,distant)
+ for(const y of [3,8])hall(0,y,0,106.3,3.4,43.3,glass,distant)
+ hall(0,35,2,83,46,32,stone,distant)
+ for(let i=0;i<12;i++)hall(0,14+i*3.7,2,83.3,2.3,32.3,glass,distant)
+ for(let i=-6;i<=6;i++)hall(i*6.8,35,2,1.4,46,33,stone,distant)
+ hall(0,58,2,85,2,34,0xc3c6c4,distant)
+ hall(-9,62,2,34,6,18,stone,distant)
+ hall(0,5,-23,30,1,10,stone,distant)
+ for(const x of [-13,-6,6,13])hall(x,2.5,-26,1,5,1,stone,distant)
+ continue
+ }
+ if(coords[0]===-499.4&&coords[1]===125.4)continue // 庁舎に重なる旧図形
+ // 石垣の内側の建物は天守と城郭に置き換える。
+ if(data.castle&&coords[0]>-790&&coords[0]<-530&&coords[1]>240&&coords[1]<520)continue
+ // 地図に建物としても載っているアーケードは専用の形に置き換える。
+ if(coords[0]===-726.9&&coords[1]===-323.8)continue
  // 鶴屋本館の通町筋側の西端と東端。
  const tsuruya=coords[0]===-235.3&&coords[1]===67.4
  let bottom=0
@@ -237,13 +255,15 @@ function game(data){
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
  face(0xe7ebed,...tri.map(i=>[ring[i],h]))
  }
- if(vertices.length){
+ function drawFaces(fog){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geometry.computeVertexNormals()
- scene.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true})))
+ scene.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,fog})))
+ vertices.length=colors.length=0
  }
+ drawFaces(true)
  // 線路の各区間に始点からの距離を付け、同じ線上で車体を動かす。
  const rails=[]
  const tracks=(data.tracks||[]).map(line=>{
@@ -465,22 +485,57 @@ function game(data){
  gate(i*1.35,y,-.1,1.4,.45,2.5,0xfaf4dd)
  }
  }
- // 天守だけ遠景の霧を外し、淡い色で距離感を出す。
- const distant=new T.BoxGeometry()
+
  const taper=new T.CylinderGeometry(.32,.707,1,4).rotateY(Math.PI/4)
  if(data.castle){
  const stoneBase=new T.CylinderGeometry(.52,.707,1,4).rotateY(Math.PI/4)
  const keep=local([...data.castle,.6])
- keep(0,11,0,128,23,110,0x839888,taper)
+ // 石垣は下ほど広く、上ほど急な二段。石の色を面ごとに変え、まとめて描く。
+ function terrace(outline,base,height){
+ const center=new T.Vector2(...data.castle)
+ const ring=outline.map(p=>new T.Vector2(...p))
+ const stones=[0x737a7b,0x858987,0x656f76,0x90918b,0x797e82]
+ const inset=t=>.15*t*(2-t)
+ for(let i=0;i<ring.length;i++){
+ const a=ring[i],b=ring[(i+1)%ring.length],count=Math.ceil(a.distanceTo(b)/7)
+ const point=(j,t)=>[a.clone().lerp(b,Math.min(1,j/count)).lerp(center,inset(t)),base+t*height]
+ const rows=Math.ceil(height/3)
+ for(let k=0;k<rows;k++){
+ const lo=k/rows,hi=(k+1)/rows
+ for(let j=0;j<count;){
+ const end=j+(j===0&&k%2?.5:1)
+ const color=stones[(i+3*k+Math.floor(j)*2+Math.floor(j*j*3))%stones.length]
+ const l=point(j,lo),r=point(end,lo),u=point(end,hi),v=point(j,hi)
+ face(color,l,r,u,l,u,v)
+ j=end
+ }
+ }
+ face(0x688451,point(0,1),point(count,1),[center,base+height])
+ }
+ }
+ terrace([[-790,347],[-680,252],[-606,206],[-526,268],[-509,380],[-562,505],[-757,527]],-1,22)
+ terrace([[-758,399],[-658,312],[-559,388],[-624,487],[-722,502]],21,14)
+ // 二の丸の中央は広場のまま、石垣のふもとに木立を置く。
+ const crown=new T.DodecahedronGeometry(.5)
+ for(const [e,n] of [[-826,338],[-810,435],[-734,277],[-644,198],[-565,219],[-517,302]]){
+ const grove=local([e,n,0])
+ for(let i=0;i<5;i++){
+ const h=8+(i*3)%5,z=(i%2)*8
+ grove(i*8,2,z,1,5,1,0x725c46,distant)
+ grove(i*8,h*.65,z,10,h,10,i%2?0x42784b:0x568451,crown)
+ }
+ }
+ const summit=35
+ drawFaces(false)
  for(const [x,z,scale] of [[0,0,1],[29,12,.66]]){
- const tower=(y,w,h,d,c,g=distant)=>keep(x,22+y*scale,z,w*scale,h*scale,d*scale,c,g)
+ const tower=(y,w,h,d,c,g=distant)=>keep(x,summit+y*scale,z,w*scale,h*scale,d*scale,c,g)
  tower(7,50,16,44,0x717b86,stoneBase)
  for(let i=0;i<4;i++){
  const y=14+i*8,w=35-i*5,d=w*.82
  tower(y+3,w,6,d,0xf7f5eb)
  tower(y+2,w+.3,3,d+.3,0x324054)
  for(let j=-2;j<=2;j++)
- keep(x+j*w*.155*scale,22+(y+4.6)*scale,z,1.3*scale,1.6*scale,(d+.4)*scale,0x273244,distant)
+ keep(x+j*w*.155*scale,summit+(y+4.6)*scale,z,1.3*scale,1.6*scale,(d+.4)*scale,0x273244,distant)
  tower(y+5.6,w+9,.85,d+9,0x1d293c)
  tower(y+7.7,w+9,4.2,d+9,0x344356,taper)
  }
