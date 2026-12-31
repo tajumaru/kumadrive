@@ -1139,9 +1139,9 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateDrive()
  }
  const streetMap=$('streetMap'),openMap=$('openMap')
- let parkingMove=null,hazard=false,flashStart=0
+ let parkingMove=null,returnMove=null,hazard=false,flashStart=0
  function setHazard(active){
- if(!active)parkingMove=null
+ if(!active)parkingMove=returnMove=null
  hazard=active
  flashStart=elapsed
  $('hazard').setAttribute('aria-pressed',String(active))
@@ -1164,10 +1164,13 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  return best
  }
+ // 道路の中心から左を正とする。車幅と切り返しの余裕を残す。
+ const laneOffset=s=>Math.min(s.r/2,1.6)
  function autoDrive(dt){
+ if(!dt)return
  if(parkingMove.search)parkingMove=pullOver()||parkingMove
  const m=parkingMove
- let X,N,angle,speed
+ let X,N,angle,speed,done
  if(m.search){
  let fx=-Math.sin(yaw),fn=Math.cos(yaw)
  let s=m.road||travelRoad(fx,fn)
@@ -1198,22 +1201,36 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  m.direction=s?Math.sign(fx*s.ux+fn*s.un):0
  m.road=s
- angle=Math.atan2(-fx,fn)
+ const offset=s?(n-s.n)*fx-(x-s.x)*fn:0
+ const target=Math.atan2(-fx,fn)+(s?Math.atan2(Math.min(m.lane,s.r-1)-offset,6):0)
+ const delta=target-yaw
+ angle=yaw+T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.65*dt,.65*dt)
+ speed=v+T.MathUtils.clamp(7-v,-3*dt,3*dt)
+ const step=(speed+v)*dt/2
+ X=x-Math.sin(angle)*step
+ N=n+Math.cos(angle)*step
+ // 操舵が追いつかない間も、中央線側への移動を制限する。
  if(s){
- const offset=(x-s.x)*fn-(n-s.n)*fx
- angle+=Math.atan2(offset,6)
+ const next=(N-s.n)*fx-(X-s.x)*fn
+ const correction=Math.max(0,Math.min(offset,1.2)-next)
+ X-=fn*correction
+ N+=fx*correction
  }
- speed=Math.min(7,v+3*dt)
- X=x-Math.sin(angle)*speed*dt
- N=n+Math.cos(angle)*speed*dt
  }else{
- const t=Math.min(1,(m.time+dt)/m.duration)
- const progress=t*(2-t)
- const target=m.path(progress)
+ // 信号待ちの後も、止まった位置と速度から再加速する。
+ const remaining=m.ahead-m.done
+ speed=Math.min(m.returning?5:7,v+2.5*dt)
+ // 今回進む距離と、次の速度から毎秒 2.5 m/s ずつ減速する距離を合わせる。
+ if(!m.returning&&v>0&&remaining<=(v+speed)*dt/2+speed*speed/5){
+ const decel=v*v/(2*remaining)
+ speed=Math.max(0,v-decel*dt)
+ }
+ done=Math.min(m.ahead,m.done+(v+speed)*dt/2)
+ const t=done/m.ahead
+ const target=m.path(t)
  X=target.X
  N=target.N
- angle=m.angle+Math.atan2(6*m.left*progress*(1-progress),m.ahead)
- speed=2*m.distance*(1-t)/m.duration
+ angle=m.angle+Math.atan2(6*m.left*t*(1-t),m.ahead)+m.initial*(1-t)**3
  }
  if(X<west+2||X>east-2||N<south+2||N>north-2){
  v=0
@@ -1243,8 +1260,14 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  yaw=angle
  v=speed
  if(!m.search){
- m.time+=dt
- if(!speed)parkingMove=null
+ m.done=done
+ if(done>=m.ahead){
+ if(!m.returning){
+ v=0
+ returnMove=m.back
+ }
+ parkingMove=null
+ }
  }
  }
  const obstacles=streams.concat(rails,malls,paint,walks.map(w=>({
@@ -1259,11 +1282,17 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const sign=Math.sign(s.ux*fx+s.un*fn),ux=s.ux*sign,un=s.un*sign
  const left=s.r+.85+(x-s.x)*un-(n-s.n)*ux
  if(left<=0)return null
- const ahead=Math.max(6,left*1.6,v*1.5)
+ if(v>7||s.r<2.2)return null
+ const lane=Math.min(parkingMove.lane,s.r-1)
+ const ahead=Math.max(8,left*2,v*v/5+.5)
+ const backLeft=lane-s.r-.85
+ const backAhead=Math.max(8,-backLeft*2)
  const at=(x-s.x)*s.ux+(n-s.n)*s.un
- if(Math.min(at,at+sign*ahead)<2||Math.max(at,at+sign*ahead)>s.len-2)return null
+ const end=at+sign*(ahead+backAhead)
+ if(Math.min(at,end)<2||Math.max(at,end)>s.len-2)return null
  if(s.name==='国道3号'&&sign<0)return null
- const X0=x,N0=n
+ const angle=Math.atan2(-ux,un)
+ function plan(X0,N0,at,left,ahead,returning){
  const path=t=>{
  const shift=left*t*t*(3-2*t)
  return {X:X0+ux*ahead*t-un*shift,N:N0+un*ahead*t+ux*shift}
@@ -1276,16 +1305,32 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  stops.some(b=>Math.hypot(b.x-X,b.n-N)<10)||
  sign>0&&s.trees?.some(([d])=>Math.abs(d-at-t*ahead)<2.5))return null
  }
- const distance=Math.hypot(ahead,left)
- const angle=Math.atan2(-ux,un)
- return {path,distance,angle,left,ahead,time:0,duration:Math.max(2,2*distance/Math.max(v,5))}
+ const initial=returning?0:Math.atan2(Math.sin(yaw-angle),Math.cos(yaw-angle))
+ return {path,angle,left,ahead,done:0,initial,returning}
+ }
+ const out=plan(x,n,at,left,ahead,false)
+ if(!out)return null
+ const {X,N}=out.path(1)
+ out.back=plan(X,N,at+sign*ahead,backLeft,backAhead,true)
+ return out.back?out:null
+ }
+ function leaveShoulder(){
+ const back=returnMove
+ resetControls()
+ setHazard(false)
+ parkingMove=back
  }
  $('hazard').onclick=()=>{
  if(parkingMove)return
- if(hazard){setHazard(false);return}
+ if(hazard){leaveShoulder();return}
  resetControls()
  steer=0
- parkingMove={search:true}
+ const fx=-Math.sin(yaw),fn=Math.cos(yaw)
+ const road=travelRoad(fx,fn)
+ const direction=road?Math.sign(road.ux*fx+road.un*fn):0
+ const offset=road?direction*((n-road.n)*road.ux-(x-road.x)*road.un):0
+ const lane=road&&offset>=1.2&&offset<=road.r-1?offset:road?laneOffset(road):1.6
+ parkingMove={search:true,road,direction,lane}
  boundaryMessage=""
  setHazard(true)
  }
@@ -1429,7 +1474,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  return
  }
  requestAnimationFrame(frame)
- if(hazard&&power>0)setHazard(false)
+ if(hazard&&power>0)leaveShoulder()
  if(!start&&power>0)start=now
  for(const move of trams)move(start?dt:0)
 
@@ -1485,7 +1530,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
+ $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
  renderer.render(scene,cam)
  }
  restart()
