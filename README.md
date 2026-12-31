@@ -11,14 +11,15 @@
 
 ## 街のデータ
 
-[OpenStreetMap の指定範囲](https://api.openstreetmap.org/api/0.6/map?bbox=130.696,32.794,130.717,32.813) の車道、歩行者専用区間、信号位置を使用。幅がない道は車線数または道路の種類から推定します。市電の上下線、下通入口、熊本城は従来の courses/torichosuji.json の位置を使用しています。地図データは [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
+[OpenStreetMap の指定範囲](https://api.openstreetmap.org/api/0.6/map?bbox=130.6874,32.794,130.717,32.813) の車道、歩行者専用区間、信号位置を使用。幅がない道は車線数または道路の種類から推定します。市電の上下線、下通入口、熊本城は従来の courses/torichosuji.json の位置を使用しています。地図データは [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
 
-[国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、1,581棟をまとめて描画します。歩行者は歩道と横断歩道に計20人です。
+[国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、従来の1,581棟を残しています。西側の追加分は配布休止のため、OpenStreetMap の建物の輪郭を使い、大きい順に300棟を追加しました。高さの記録がない場合は階数か面積から概算しています。慈恵病院は輪郭を簡略化せず、高さは仮に12mとしました。歩行者は歩道と横断歩道に計55人です。
 
-西と北の追加分を作り直す場合は、同梱の city.js を残し、上記範囲の OSM XML と、CityGML 第4版の建物ファイル（49301555、49301565、49301575〜77）を用意します。Python 3 と Shapely 2 で以下を実行すると 元の範囲の位置と順番を保って city.js を更新できます。
+慈恵病院までの西側の追加分を作り直す場合は、同梱の city.js を残し、上記範囲の OSM XML を用意します。Python 3 と Shapely 2 で次のコマンドを実行します。地形の生成には標高タイルの取得が必要です。
 
 ```sh
-python3 tools/build_city.py map.osm 建物ファイルのあるフォルダー
+python3 tools/build_city.py map.osm
+python3 tools/build_terrain.py map.osm > terrain.js
 ```
 
 描画には同梱の [Three.js](THREE-LICENSE.txt) を使用します。
