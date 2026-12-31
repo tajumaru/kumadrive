@@ -40,8 +40,20 @@ a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:
 #result{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);width:min(92%,360px);background:#0c1c30f5;border-radius:20px;text-align:center;padding:16px;font-size:21px}
 #result strong{color:#c2fc51;margin-left:10px}
 #restart{display:block;width:100%;height:50px;margin-top:12px;background:#bdff47;color:#122335}
+#parking:not([hidden]){position:absolute;right:0;top:calc(100% + 8px);display:flex;gap:6px}
+#parking button,dialog button{height:44px;padding:0 14px;border-radius:13px}
+#hazard::before{content:"△ ";color:#ff7373}
+#hazard[aria-pressed=true]{background:#ac2735;border-color:white}
+#hazard[aria-pressed=true]::before{color:white}
+#openMap:disabled{color:#adbac9;cursor:default}
+#openMap:enabled,dialog button{background:#bdff47;color:#122335}
+dialog{background:#102039;color:white;border:none;border-radius:18px;padding:12px;width:min(96vw,680px)}
+dialog::backdrop{background:#071526b8}
+dialog form{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#mapCanvas{position:static;display:block;width:100%;height:min(72vh,700px,100vh - 110px);border-radius:10px;background:#d3e3d7}
 </style>
-<header><div><small>ギャン行ってギャン</small> <strong id="score"></strong><b id="title"></b></div><div><span id="speed">0</span> km/h</div></header>
+<header><div><small>ギャン行ってギャン</small> <strong id="score"></strong><b id="title"></b></div><div><span id="speed">0</span> km/h</div><div id="parking"><button id="hazard" aria-pressed="false">ハザード</button><button id="openMap" disabled>地図</button></div></header>
+<dialog id="streetMap" aria-label="街の地図"><form method="dialog">↑ 北　<span style="color:#ff9882">▲ 現在地</span><button>運転に戻る</button></form><canvas id="mapCanvas"></canvas></dialog>
 <div id="msg">読み込み中…</div>
 <div id="result" hidden role="alert">逮捕されました<strong id="points"></strong><button id="restart">もう一度はじめる</button></div>
 <footer><div id="stick" role="group" aria-label="左右に動かしてハンドル操作"><span id="knob"></span></div><div id="drive" role="group" aria-label="上でアクセル、下でブレーキ。指を離しても位置を保ち、中央で解除"><span id="gas">▲ アクセル</span><i id="lever"></i><span id="stop">▼ ブレーキ</span></div></footer>
@@ -972,9 +984,10 @@ box(0,.52,0,1.46,.6,3.36,gold)
 box(0,.45,-1.69,1.1,.22,.05,black);box(0,.3,-1.7,.5,.16,.03,0xffffff)
 box(0,1.4,0,1.44,.09,2.6,gold);box(0,.42,1.7,.5,.16,.03,0xffffff)
 {const gm=new T.Mesh(new T.BoxGeometry(1.34,.56,2.5),new T.MeshLambertMaterial({color:0x9fc4d8,transparent:true,opacity:.45}));gm.position.set(0,1.08,0);car.add(gm)}
-const lamps=[]
+const lamps=[],indicators=[]
 for(const k of [-1,1]){
  box(k*.52,.62,-1.69,.34,.14,.05,0xfff2b0)
+ for(const z of [-1.69,1.69])indicators.push(box(k*.55,.82,z,.34,.16,.06,0x854009))
  lamps.push(box(k*.52,.66,1.69,.36,.13,.04,0xff192b))
  box(k*.8,.95,-.95,.2,.12,.08,gold)
  box(k*.65,1.08,1.2,.09,.6,.09,gold);box(k*.65,1.08,-1.2,.09,.6,.09,gold)
@@ -1054,8 +1067,76 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  leverX=leverY=tilt=0
  updateDrive()
  }
+ const streetMap=$('streetMap'),openMap=$('openMap')
+ let hazard=false,flashStart=0
+ function setHazard(active){
+ hazard=active
+ flashStart=elapsed
+ $('hazard').setAttribute('aria-pressed',String(active))
+ updateParking()
+ }
+ function updateParking(){
+ const disabled=!hazard||v!==0||!!patrol.parent
+ if(openMap.disabled!==disabled)openMap.disabled=disabled
+ const lit=hazard&&(elapsed-flashStart)%.8<.4
+ for(const lamp of indicators)lamp.material.emissive.set(lit?0xff9500:0)
+ }
+ $('hazard').onclick=()=>setHazard(!hazard)
+ openMap.onclick=()=>{
+ if(!hazard||v!==0||patrol.parent)return
+ resetControls()
+ steer=0
+ streetMap.showModal()
+ drawMap()
+ }
+ function drawMap(){
+ const canvas=$('mapCanvas'),w=canvas.clientWidth,h=canvas.clientHeight
+ const ratio=Math.min(devicePixelRatio,2)
+ canvas.width=w*ratio
+ canvas.height=h*ratio
+ const ctx=canvas.getContext('2d')
+ ctx.scale(ratio,ratio)
+ const scale=Math.min((w-28)/(east-west),(h-28)/(north-south))
+ const X=e=>w/2+(e-(west+east)/2)*scale
+ const Y=n=>h/2-(n-(north+south)/2)*scale
+ ctx.lineCap='round'
+ for(const segments of [streams,malls,roads]){
+ for(const s of segments){
+ ctx.strokeStyle=segments===streams?'#65badf':segments===malls?'#dba966':s.r>=5?'#526980':'#fff'
+ ctx.lineWidth=Math.max(1,2*s.r*scale)
+ ctx.beginPath()
+ ctx.moveTo(X(s.x),Y(s.n))
+ ctx.lineTo(X(s.x+s.ux*s.len),Y(s.n+s.un*s.len))
+ ctx.stroke()
+ }
+ }
+ ctx.font='bold 13px system-ui'
+ ctx.textAlign='center'
+ ctx.lineWidth=3
+ ctx.strokeStyle='white'
+ ctx.fillStyle='#102039'
+ for(const [e,b,label] of [[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町'],[-280,100,'通町筋']]){
+ const px=X(e),py=Y(b)
+ ctx.fillRect(px-2,py-2,4,4)
+ const ty=py+(label==='水道町'?24:-13)
+ ctx.strokeText(label,px,ty)
+ ctx.fillText(label,px,ty)
+ }
+ ctx.translate(X(x),Y(n))
+ ctx.rotate(-yaw)
+ ctx.beginPath()
+ ctx.moveTo(0,-11)
+ ctx.lineTo(8,9)
+ ctx.lineTo(0,5)
+ ctx.lineTo(-8,9)
+ ctx.closePath()
+ ctx.stroke()
+ ctx.fillStyle='#ed3927'
+ ctx.fill()
+ }
+ addEventListener('resize',()=>{if(streetMap.open)drawMap()})
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
- onkeydown=e=>{if(keys[e.key]){held.add(keys[e.key]);updateDrive()}}
+ onkeydown=e=>{if(!streetMap.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
  onblur=resetControls
  oncontextmenu=()=>false
@@ -1070,6 +1151,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const patrol=new T.Group()
  function restart(){
  car.remove(patrol)
+ $('parking').hidden=false
  arrival=0
  x=departure.x-departure.ux*setback
  n=departure.n-departure.un*setback
@@ -1077,6 +1159,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateStreet()
  nose=front()
  v=steer=brake=elapsed=notice=0
+ setHazard(false)
  start=false
  resetControls()
  boundaryMessage=""
@@ -1094,6 +1177,8 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  v=0
  document.querySelector('footer').style.display='none'
  car.add(patrol)
+ $('parking').hidden=true
+ setHazard(false)
  patrol.rotation.y=Math.PI
  patrol.position.set(2.4,0,-24)
  if(patrol.children.length)return
@@ -1119,6 +1204,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  function frame(now){
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
+ if(streetMap.open){requestAnimationFrame(frame);return}
  if(patrol.parent){
  arrival+=dt
  const d=1+23*Math.max(0,1-arrival/2)**2
@@ -1166,6 +1252,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateSignals(dt,previous)
  updatePeople()
  place(car,x,n,yaw,1.4)
+ updateParking()
  lamps.forEach(l=>l.material.emissive.set(power<0?0xff3030:0x990000))
  // 速度に合わせて視野を広げ、路面と沿道の物が手前を流れるよう車に少し寄る。
  const pace=v/topSpeed,wide=cam.aspect>1
@@ -1178,7 +1265,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
+ $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
  renderer.render(scene,cam)
  }
  restart()
