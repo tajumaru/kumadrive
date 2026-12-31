@@ -12,10 +12,12 @@ small{font-size:10px;letter-spacing:2px;color:#c2fc51}
 b{font-size:21px;display:block;min-height:1lh}
 #score{color:#c2fc51;font-size:17px}
 #speed{font:italic 900 42px Arial;letter-spacing:-2px}
-footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:7px}
+body{--wheel:min(36vw,clamp(104px,17vh,144px))}
+footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:minmax(0,1fr) 1fr 1fr;align-items:end;gap:7px}
 button{font:bold 15px system-ui;color:white;background:#101f32e8;border:1px solid #ffffff66;border-radius:17px;height:clamp(54px,11vh,92px);box-shadow:0 4px 0 #081626;cursor:pointer}
 #drive,#stick{width:clamp(72px,12vh,100px);aspect-ratio:1;justify-self:center;display:grid;place-items:center;border-radius:50%;border:2px solid #ffffff88;background:radial-gradient(#071526,#182e45ec);box-shadow:0 4px #081626;cursor:grab}
 #drive::before,#stick::before,#lever,#knob{grid-area:1/1}
+#stick{width:var(--wheel);justify-self:safe center}
 #stick::before{content:"";width:86%;height:4px;background:#aac6de;border-radius:4px}
 #lever,#knob{width:46%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 30%,white,#afcbe5 65%,#557594);box-shadow:0 3px 6px #0009}
 #drive{grid-column:3}
@@ -31,7 +33,7 @@ button{font:bold 15px system-ui;color:white;background:#101f32e8;border:1px soli
 #drive.up #lever,#drive.down #lever,#drive.up #gas,#drive.down #stop{background:var(--active);color:#071526}
 #drive:active,#stick:active{cursor:grabbing;border-color:#bdff47}
 a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:0 1px 3px black}
-#msg{position:absolute;bottom:calc(15vh + env(safe-area-inset-bottom) + 12px);left:50%;transform:translateX(-50%);background:#102039dc;padding:7px 15px;border-radius:20px;white-space:nowrap}
+#msg{position:absolute;bottom:calc(max(15vh,var(--wheel) + 18px) + env(safe-area-inset-bottom) + 12px);left:50%;transform:translateX(-50%);background:#102039dc;padding:7px 15px;border-radius:20px;white-space:nowrap}
 #msg:empty{display:none}
 @media(min-width:760px){header{left:auto;right:12px;transform:none;width:275px}}
 @media(max-height:500px){header{width:min(49%,280px);left:auto;right:10px;transform:none;top:6px;padding:6px 10px;gap:2px}#speed{font-size:26px}b{font-size:16px}footer{width:97%;max-width:none;grid-template-columns:1fr 98px 98px}#drive{justify-self:end;margin-right:10px}#stick{justify-self:start;margin-left:10px}#msg{bottom:calc(105px + env(safe-area-inset-bottom));font-size:11px}}
@@ -904,7 +906,8 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  let turn=null,tilt=0,power=0,leverX=0,leverY=0
  const clearStick=bindStick(stick,(x,y)=>{
- turn=T.MathUtils.clamp(x,-1,1)
+ const input=T.MathUtils.clamp(x,-1,1)
+ turn=input*(.8+.2*Math.abs(input))
  showStick(knob,x,y)
  },()=>{
  turn=null
