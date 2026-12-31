@@ -420,6 +420,8 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  let x=departure.x-departure.ux*setback,n=departure.n-departure.un*setback
  let yaw=departure.a,v=0,steer=0,start=false,last=performance.now()
  const front=()=>({x:x-1.7*Math.sin(yaw),n:n+1.7*Math.cos(yaw)})
+ const topSpeed=50/3.6
+ let brake=0
  let nose=front()
  function frame(now){
  requestAnimationFrame(frame)
@@ -429,7 +431,12 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  if(pressed('b')&&aLatch){aLatch=false;document.querySelector('[data-k="a"]').classList.remove('down')}
 
  const off=!contains(roads,x,n)&&!contains(rails,x,n)
- v=T.MathUtils.clamp(v+dt*(pressed('b')?-18:off&&v>5?-15:pressed('a')?8.8:-3),0,off&&v<=5?5:36)
+ // 速度は m/s。ブレーキは約0.4秒かけて効きを強める。
+ brake=pressed('b')?Math.min(1,brake+dt/.4):0
+ const coast=.45+.025*v
+ const acceleration=brake?-(coast+3.5*brake):pressed('a')?2.75-.12*v:-coast
+ v=off&&v>5&&!brake?Math.max(5,v-15*dt)
+   :T.MathUtils.clamp(v+dt*acceleration,0,off&&!brake?5:topSpeed)
  steer+=((pressed('r')-pressed('l'))-steer)*(1-Math.exp(-10*dt))
 
  const previous=nose
