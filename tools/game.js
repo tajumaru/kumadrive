@@ -1835,7 +1835,8 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const setback=10.7 // v36 と同じ出発位置
  let x,n,yaw,v,steer,start,last,brake,nose,arrival
  const front=()=>({x:x-1.7*Math.sin(yaw),n:n+1.7*Math.cos(yaw)})
- const topSpeed=50/3.6
+ const topSpeed=60/3.6
+ const referenceSpeed=50/3.6 // 旋回時の減速とカメラは従来の速度を基準にする
  const patrol=new T.Group()
  function restart(){
  car.remove(patrol)
@@ -1942,7 +1943,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const coast=.45+.025*v
  const acceleration=brake?-(coast+3.5*brake):power>0?power*(2.75-.12*v):-coast
  // 深く切るほどアクセルを緩め、全切りでは約15 km/hへ近づける。
- const limit=topSpeed-(topSpeed-4.2)*amount
+ const limit=referenceSpeed-(referenceSpeed-4.2)*amount
  const accel=amount<.001?acceleration:Math.min(acceleration,Math.max(-2.5*amount,(limit-v)*1.5))
  v=off&&v>5&&!brake?Math.max(5,v-15*dt)
    :T.MathUtils.clamp(v+dt*accel,0,off&&!brake?5:topSpeed)
@@ -1974,7 +1975,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateParking()
  lamps.forEach(l=>l.material.emissive.set(power<0?0xff3030:0x990000))
  // 速度に合わせて視野を広げ、路面と沿道の物が手前を流れるよう車に少し寄る。
- const pace=v/topSpeed,wide=cam.aspect>1
+ const pace=Math.min(1,v/referenceSpeed),wide=cam.aspect>1
  const back=(wide?8:9.5)-pace*.85
 
  // 視線は勾配の一部だけを追い、上りと下りの違いを残す。
