@@ -18,13 +18,10 @@ ways = [
 import json, glob, math, re
 from shapely.geometry import box, Polygon, LineString, Point
 
-D = json.load(open("courses/torichosuji.json"))
-bounds = box(-1221.1, -909.1, 367.8, 870.0)
-city = {k: D[k] for k in ["name", "source", "seed", "tracks", "arcade", "castle"]}
-city["bounds"] = bounds.bounds
+old = box(-1221.1, -909.1, 367.8, 870.0)
+bounds = box(-1595, -909.1, 367.8, 1203).difference(old)
 roads = []
 road_names = {}
-malls = []
 signals = []
 S = {
     N[n.get("id")]
@@ -41,8 +38,6 @@ def flat(line):
 route3 = []
 for way, (t, g) in zip(root.findall("way"), ways):
     k = t.get("highway", "").replace("_link", "")
-    if k == "pedestrian" and t.get("name") in ("上通", "下通"):
-        malls.append(flat(LineString(g)))
     if k not in [
         "trunk",
         "primary",
@@ -68,7 +63,7 @@ for way, (t, g) in zip(root.findall("way"), ways):
         w = float(t["width"])
     line = LineString(g).intersection(bounds)
     for l in getattr(line, "geoms", [line]):
-        if l.length:
+        if l.length and isinstance(l, LineString):
             if way.get("id") in ("673582663", "673582664"):
                 route3.append(len(roads))
             name = t.get("name", "").split("（")[0]
@@ -93,7 +88,7 @@ for way, (t, g) in zip(root.findall("way"), ways):
             signals.append(
                 [*map(lambda v: round(v, 1), p), round(a, 4), round(w, 1), int(one)]
             )
-city.update(roads=roads, roadNames=road_names, malls=malls, signals=signals)
+
 B = []
 for f in sorted(glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml")):
     for _, b in ET.iterparse(f):
@@ -113,36 +108,23 @@ for f in sorted(glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml")):
         b.clear()
         if bounds.contains(p.centroid) and p.is_valid and p.area > 20:
             B.append((p, float(h)))
-road = LineString([(p["x"], p["y"]) for p in D["points"]])
-B.sort(
-    key=lambda pair: pair[0].area * (5 if pair[0].distance(road) < 31 else 1),
-    reverse=True,
+# v36 の道路番号・建物の順番・色を固定して外側だけ追加。
+base = json.loads(open("city.js").read().split(" = ", 1)[1].rstrip(";\n"))
+for key, count in dict(roads=562, signals=178, buildings=1141, route3=2).items():
+    base[key] = base[key][:count]
+base["bounds"] = [-1595, -909.1, 367.8, 1203]
+base["roadNames"] = {k: v for k, v in base["roadNames"].items() if int(k) < 562}
+base["roadNames"].update({i + 562: name for i, name in road_names.items()})
+base["route3"].extend(i + 562 for i in route3)
+base["roads"].extend(roads)
+base["signals"].extend(signals)
+B.sort(key=lambda pair: pair[0].area, reverse=True)
+base["buildings"].extend(
+    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:440]
 )
-# 元の1100棟の順番と配色を保ち、国道沿いで省かれていた建物だけ追加する。
-city["route3"] = route3
-lines = [LineString(list(zip(roads[i][1::2], roads[i][2::2]))) for i in route3]
-frontage = [
-    (p, h) for p, h in B[1100:]
-    if p.centroid.y > 17 and any(4.7 <= line.distance(p) < 14 for line in lines)
-]
-city["buildings"] = [
-    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:1100] + frontage
-]
-# 熊本城・二の丸のほか、辛島公園周辺など複数の区画からなる公園も含める。
-park_edges = {
-    m.get("ref")
-    for r in root.findall("relation") if tags(r).get("leisure") == "park"
-    for m in r.findall("member") if m.get("role") == "outer" and m.get("type") == "way"
-}
-city["parks"] = [
-    [round(v, 1) for point in points[:-1] for v in point]
-    for w, (t, points) in zip(root.findall("way"), ways)
-    if (t.get("leisure") == "park" or w.get("id") in park_edges)
-    and len(points) >= 4 and points[0] == points[-1]
-]
-print(len(B), len(roads), len(signals), len(malls))
+print(len(B), len(roads), len(signals))
 open("city.js", "w").write(
     "const city = "
-    + json.dumps(city, ensure_ascii=False, separators=(",", ":"))
+    + json.dumps(base, ensure_ascii=False, separators=(",", ":"))
     + ";\n"
 )
