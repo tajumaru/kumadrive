@@ -36,7 +36,7 @@ dialog::backdrop{background:#09233977}
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id)
-const builtin={"name":"通町筋","start":"水道町","end":"辛島町方面","seed":485,"source":"© OpenStreetMap contributors, ODbL 1.0","ways":[66444559,1338538544,188409334],"points":[{"lat":32.802176,"lon":130.7130651,"x":0,"y":0,"s":0},{"lat":32.802205,"lon":130.7129633,"x":-9.515,"y":3.225,"s":10.046},{"lat":32.8022882,"lon":130.7126711,"x":-36.825,"y":12.476,"s":38.881},{"lat":32.8024187,"lon":130.7122098,"x":-79.939,"y":26.987,"s":84.372},{"lat":32.8025224,"lon":130.7118396,"x":-114.54,"y":38.518,"s":120.843},{"lat":32.8027059,"lon":130.7111777,"x":-176.403,"y":58.922,"s":185.985},{"lat":32.8028137,"lon":130.7107894,"x":-212.695,"y":70.909,"s":224.205},{"lat":32.8028954,"lon":130.7104948,"x":-240.23,"y":79.994,"s":253.199},{"lat":32.8029732,"lon":130.7102657,"x":-261.642,"y":88.645,"s":276.293},{"lat":32.8030337,"lon":130.7101128,"x":-275.933,"y":95.372,"s":292.088},{"lat":32.8030934,"lon":130.7099966,"x":-286.793,"y":102.01,"s":304.817},{"lat":32.8031602,"lon":130.7098752,"x":-298.14,"y":109.438,"s":318.378},{"lat":32.8032511,"lon":130.7097477,"x":-310.056,"y":119.546,"s":334.004},{"lat":32.8033643,"lon":130.7096019,"x":-323.683,"y":132.133,"s":352.555},{"lat":32.8034594,"lon":130.7094673,"x":-336.264,"y":142.708,"s":368.989},{"lat":32.8038152,"lon":130.7089741,"x":-382.36,"y":182.271,"s":429.736},{"lat":32.8038221,"lon":130.7089645,"x":-383.257,"y":183.038,"s":430.916},{"lat":32.8040287,"lon":130.7086483,"x":-412.81,"y":206.011,"s":468.348},{"lat":32.8040972,"lon":130.7085157,"x":-425.204,"y":213.628,"s":482.895},{"lat":32.8041156,"lon":130.7084624,"x":-430.185,"y":215.674,"s":488.28},{"lat":32.8041283,"lon":130.7084099,"x":-435.092,"y":217.086,"s":493.386},{"lat":32.8041325,"lon":130.7083579,"x":-439.952,"y":217.553,"s":498.269},{"lat":32.8041257,"lon":130.7083177,"x":-443.709,"y":216.797,"s":502.101},{"lat":32.8041138,"lon":130.7082759,"x":-447.616,"y":215.474,"s":506.226},{"lat":32.8040792,"lon":130.7082169,"x":-453.13,"y":211.626,"s":512.95},{"lat":32.8037205,"lon":130.7078731,"x":-485.263,"y":171.741,"s":564.169},{"lat":32.802868,"lon":130.7070559,"x":-561.642,"y":76.947,"s":685.905},{"lat":32.8024727,"lon":130.7067398,"x":-591.186,"y":32.992,"s":738.866},{"lat":32.8013751,"lon":130.7057699,"x":-681.836,"y":-89.056,"s":890.896},{"lat":32.8011877,"lon":130.705574,"x":-700.146,"y":-109.894,"s":918.635},{"lat":32.8010372,"lon":130.705485,"x":-708.464,"y":-126.629,"s":937.323},{"lat":32.8008821,"lon":130.7054282,"x":-713.773,"y":-143.875,"s":955.368}]}
+const builtin={"name":"通町筋","start":"水道町","end":"辛島町方面","seed":485,"source":"© OpenStreetMap contributors, ODbL 1.0","ways":[66444559,1338538544,188409334],"points":[{"lat":32.802176,"lon":130.7130651,"x":0,"y":0,"s":0},{"lat":32.802205,"lon":130.7129633,"x":-9.515,"y":3.225,"s":10.046},{"lat":32.8022882,"lon":130.7126711,"x":-36.825,"y":12.476,"s":38.881},{"lat":32.8024187,"lon":130.7122098,"x":-79.939,"y":26.987,"s":84.372},{"lat":32.8025224,"lon":130.7118396,"x":-114.54,"y":38.518,"s":120.843},{"lat":32.8027059,"lon":130.7111777,"x":-176.403,"y":58.922,"s":185.985},{"lat":32.8028137,"lon":130.7107894,"x":-212.695,"y":70.909,"s":224.205},{"lat":32.8028954,"lon":130.7104948,"x":-240.23,"y":79.994,"s":253.199},{"lat":32.8029732,"lon":130.7102657,"x":-261.642,"y":88.645,"s":276.293},{"lat":32.8030337,"lon":130.7101128,"x":-275.933,"y":95.372,"s":292.088},{"lat":32.8030934,"lon":130.7099966,"x":-286.793,"y":102.01,"s":304.817},{"lat":32.8031602,"lon":130.7098752,"x":-298.14,"y":109.438,"s":318.378},{"lat":32.8032511,"lon":130.7097477,"x":-310.056,"y":119.546,"s":334.004},{"lat":32.8033643,"lon":130.7096019,"x":-323.683,"y":132.133,"s":352.555},{"lat":32.8034594,"lon":130.7094673,"x":-336.264,"y":142.708,"s":368.989},{"lat":32.8038152,"lon":130.7089741,"x":-382.36,"y":182.271,"s":429.736},{"lat":32.8038221,"lon":130.7089645,"x":-383.257,"y":183.038,"s":430.916},{"lat":32.8040287,"lon":130.7086483,"x":-412.81,"y":206.011,"s":468.348},{"lat":32.8040972,"lon":130.7085157,"x":-425.204,"y":213.628,"s":482.895},{"lat":32.8041156,"lon":130.7084624,"x":-430.185,"y":215.674,"s":488.28},{"lat":32.8041283,"lon":130.7084099,"x":-435.092,"y":217.086,"s":493.386},{"lat":32.8041325,"lon":130.7083579,"x":-439.952,"y":217.553,"s":498.269},{"lat":32.8041257,"lon":130.7083177,"x":-443.709,"y":216.797,"s":502.101},{"lat":32.8041138,"lon":130.7082759,"x":-447.616,"y":215.474,"s":506.226},{"lat":32.8040792,"lon":130.7082169,"x":-453.13,"y":211.626,"s":512.95},{"lat":32.8037205,"lon":130.7078731,"x":-485.263,"y":171.741,"s":564.169},{"lat":32.802868,"lon":130.7070559,"x":-561.642,"y":76.947,"s":685.905},{"lat":32.8024727,"lon":130.7067398,"x":-591.186,"y":32.992,"s":738.866},{"lat":32.8013751,"lon":130.7057699,"x":-681.836,"y":-89.056,"s":890.896},{"lat":32.8011877,"lon":130.705574,"x":-700.146,"y":-109.894,"s":918.635},{"lat":32.8010372,"lon":130.705485,"x":-708.464,"y":-126.629,"s":937.323},{"lat":32.8008821,"lon":130.7054282,"x":-713.773,"y":-143.875,"s":955.368}],"buildings":[[-370.602,257.467,79.395,68.956,-2.277,34],[-467.302,121.727,48.903,132.235,2.503,34],[-757.083,-113.535,47.867,55.837,2.997,34],[-699.829,-44.584,26.125,19.416,-0.646,16.665],[-674.45,-15.058,32.743,20.333,0.908,19.092],[-312.664,170.006,21.535,13.63,0.876,12.677],[-189.168,18.964,116.506,63.856,-0.314,34],[-77.523,-16.628,88.23,60.724,2.845,34],[-144.409,87.92,10.313,16.308,-0.341,9.594],[-111.43,73.432,15.02,6.017,-1.885,7.023],[-42.428,52.199,18.959,7.925,1.23,8.995],[-91.857,68.685,31.623,18.768,2.798,16.967],[-118.689,74.541,11.246,7.471,-1.912,7],[17.049,-28.647,29.05,23.953,-0.326,14.479],[-615.316,69.44,29.108,25.26,2.506,19.673],[-599.657,83.407,16.4,14.088,2.526,11.247],[-556.997,37.039,31.895,24.324,-0.581,19.027],[-544.186,56.998,29.798,15.77,-0.302,15.411],[-363.797,130.798,30.807,21.325,0.891,16.579],[-343.332,101.924,48.647,32.835,0.945,29.182],[-263.58,139.16,34.928,33.81,2.755,23.411],[-336.538,192.286,24.959,28.769,-2.267,19.827],[-647.819,-74.609,30.455,17.957,0.931,16.269],[-376.482,153.316,12.502,8.272,-2.251,7.525],[-315.122,96.111,17.577,7.785,2.516,8.653],[-320.639,88.04,17.978,9.901,-0.626,9.87],[-310.664,102.265,17.528,6.384,2.516,7.585],[-386.613,155.59,22.941,17.768,0.891,13.359],[-581.233,118.858,27.493,19.532,2.485,14.443],[-716.594,-60.369,20.328,26.676,1.421,16.408],[-628.389,-56.937,29.359,17.378,2.503,16.39],[-600.285,-15.26,21.547,21.294,-0.644,15.166],[-590.371,-1.544,21.901,10.739,2.494,11.346],[-578.901,13.735,20.911,23.977,2.493,14.777],[-636.497,-84.33,14.882,7.413,0.885,7.772],[-662.833,-118.04,17.535,16.15,-0.294,12.449],[-614.284,-32.069,20.709,20.553,2.498,15.264],[-680.806,-113.391,16.241,11.493,-1.866,14.004],[-56.729,59.949,24.193,19.585,-1.903,13.848],[-746.009,-152.548,7.925,11.955,3.005,7],[-680.743,-137.798,16.427,34.816,-1.864,17.695],[-27.367,44.461,25.099,14.423,-0.34,11.83],[-293.486,149.727,23.398,14.958,2.398,12.741],[-690.356,-177.628,31.92,19.201,2.972,18.32],[-692.711,-156.096,20.971,19.435,2.976,14.939],[-277.856,63.057,52.991,33.684,-0.37,27.019],[-253.94,60.357,27.317,7.492,-1.962,10.586]],"tracks":[[[63.42,-14.12],[24.26,-0.53],[2.42,6.37],[-7.67,9.86],[-35.64,18.12],[-56.98,24.96],[-69.95,30.16],[-88.01,36.77],[-238.07,87.39],[-257.88,94.6],[-270.61,100.59],[-281.91,106.66],[-290.68,112.14],[-298.95,118.47],[-409.32,212.32],[-414.21,216.02],[-418.34,218.64],[-423.41,220.58],[-428.46,221.92],[-432.85,222.43],[-438.08,222.35],[-442.97,221.5],[-447.35,220.24],[-451.82,218.46],[-455.95,216.02],[-459.83,212.98],[-463.54,209.11],[-503.0,157.59],[-556.55,94.94],[-567.24,80.35],[-597.1,35.65],[-688.94,-83.65],[-701.75,-100.85],[-708.33,-113.09],[-711.45,-119.66],[-714.48,-127.08],[-718.53,-140.66],[-728.85,-207.03]],[[-731.61,-206.33],[-721.0,-139.07],[-716.75,-124.91],[-713.75,-117.03],[-709.32,-107.58],[-703.85,-99.12],[-697.56,-90.29],[-610.52,22.67],[-597.9,40.05],[-575.21,74.21],[-564.65,88.99],[-555.23,101.25],[-542.88,115.14],[-511.18,152.74],[-495.29,172.19],[-462.16,215.26],[-457.53,219.39],[-452.76,222.29],[-447.65,224.36],[-442.03,226.04],[-437.29,226.57],[-432.54,226.44],[-427.28,225.69],[-421.94,224.12],[-415.98,221.09],[-411.37,217.78],[-390.66,200.4],[-307.57,129.31],[-294.98,118.92],[-288.26,114.04],[-281.79,109.92],[-272.36,104.77],[-264.05,100.66],[-255.74,96.94],[-237.23,90.25],[-111.47,47.76],[-102.22,45.22],[-82.59,38.38],[-68.58,33.08],[-33.98,21.05],[-20.41,17.18],[3.51,9.66],[63.94,-11.24]]],"arcade":[-295,96,-0.655],"castle":[-675.82,444.22]}
 async function load(){
  const q=new URLSearchParams(location.search), key=q.get('course')||'torichosuji'
  if(!/^[\w-]+$/.test(key))throw Error('コース名を確認してください')
@@ -55,7 +55,7 @@ load().then(game).catch(e=>{$('msg').textContent='読み込み失敗。通信と
 function game(data){
  const T=THREE,P=data.points,L=P.at(-1).s
  $('title').textContent=data.name;document.title=data.name+' | くまドラ'
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,420),renderer=new T.WebGLRenderer({antialias:true})
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,1100),renderer=new T.WebGLRenderer({antialias:true})
  document.body.append(renderer.domElement)
  function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
  window.onresize=resize;resize()
@@ -88,21 +88,23 @@ function game(data){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(idx)
  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide})))
  }
- strip(0,26,-.02,0xc8c4bb);strip(0,12,0,0x424c5b)
+ strip(0,36,-.02,0xc8c4bb);strip(0,12,0,0x424c5b)
  put(0,0,-.65,4000,1,4000,0x97ae88)
  let seed=data.seed
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(const k of [-1,1]){
  strip(k*5.6,.16,.02,0xffffff);strip(k*6.3,.46,.03,0x919aa6)
  for(let s=-20;s<L+90;s+=9)put(s,k*2.85,.02,.14,.025,4,0xffffff)
+ const curb=data.tracks&&k===1?14:7.45
  for(let s=-25;s<L+100;s+=16){
- put(s,k*7.45,1.6,.32,3.2,.32,0x694635)
- put(s,k*7.45,4,3,4,3,rand()<.5?0x55a243:0x388960,leaf)
- put(s,k*7.45,.08,1.9,.18,3,0x63875a)
- put(s+7,k*6.65,3.65,.13,7.3,.13,0x455262)
- put(s+7,k*5.75,7.3,2,.15,.32,0x506071)
+ if(data.arcade&&k===-1&&Math.abs(s-305)<20)continue
+ put(s,k*curb,1.6,.32,3.2,.32,0x694635)
+ put(s,k*curb,4,3,4,3,rand()<.5?0x55a243:0x388960,leaf)
+ put(s,k*curb,.08,1.9,.18,3,0x63875a)
+ put(s+7,k*(curb-.8),3.65,.13,7.3,.13,0x455262)
+ put(s+7,k*(curb-1.7),7.3,2,.15,.32,0x506071)
  }
- for(let s=-20;s<L+120;){
+ if(!data.buildings)for(let s=-20;s<L+120;){
  const d=11+rand()*14,h=10+Math.floor(rand()*9)*3,c=[0xe9dbc5,0xb6cbd4,0xf3eee6,0x9eaabb,0xcc9981][Math.floor(rand()*5)]
  const [p,y]=pose(s,k*16)
  function part(x,b,z,w,t,l,color){block(new T.Vector3(-k*x,b,z).applyAxisAngle(new T.Vector3(0,1,0),y).add(p),y,w,t,l,color)}
@@ -113,11 +115,92 @@ function game(data){
  s+=d+2+rand()*5
  }
  }
+ // 地図の座標は東と北が正。Three.js では北が -Z。
+ function local([east,north,angle]){
+ const origin=new T.Vector3(east,0,-north),axis=new T.Vector3(0,1,0)
+ return (x,y,z,...args)=>block(new T.Vector3(x,y,z).applyAxisAngle(axis,angle).add(origin),angle,...args)
+ }
+ for(const [x,n,w,d,a,h] of data.buildings||[]){
+ const part=local([x,n,a])
+ const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
+ part(0,h/2,0,w,h,d,wall)
+ part(0,h,0,w+.3,.38,d+.3,0xe7ebed)
+ part(0,1.6,0,w+.1,2.9,d+.1,0x27435a)
+ part(0,3.25,0,w+.5,.55,d+.5,[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)])
+ for(let y=5.2;y<h-1;y+=3.5)part(0,y,0,w+.06,1.45,d+.06,0x54738a)
+ }
+ if(data.arcade){
+ const gate=local(data.arcade)
+ for(const side of [-1,1]){
+ gate(side*8,4,0,1,8,2,0xf6eee0)
+ gate(side*8,4,-1,.42,8,.2,0x148d96)
+ }
+ gate(0,8.4,0,17.5,2.8,2,0x17657a)
+ gate(0,8.45,-1,15.7,1.65,.2,0xffce60)
+ gate(0,10,0,18,.55,2.6,0xfaf4dd)
+ for(let i=-5;i<=5;i++)gate(i*1.5,10.4+(25-i*i)*.085,0,1.55,.65,2,0x85cfdf)
+ gate(0,7.2,10,16,.4,19,0xc1dfe5)
+ }
+ // 天守だけ遠景の霧を外し、淡い色で距離感を出す。
+ const distant=new T.BoxGeometry()
+ const taper=new T.CylinderGeometry(.32,.707,1,4).rotateY(Math.PI/4)
+ if(data.castle){
+ const keep=local([...data.castle,.6])
+ keep(0,12,0,145,27,130,0x91ac99,taper)
+ keep(0,31.5,0,43,13,37,0x758599,distant)
+ for(let i=0;i<4;i++){
+ const y=38+i*7.4,w=32-i*5
+ keep(0,y+3,0,w,6,w*.81,0xfafafa,distant)
+ keep(0,y+4,0,w+.2,1.3,w*.81+.2,0x526175,distant)
+ keep(0,y+7,0,w+9,i===3?6:3.5,w*.81+9,0x283951,taper)
+ }
+ }
+ // 線路の各区間に始点からの距離を付け、同じ線上で車体を動かす。
+ const tracks=(data.tracks||[]).map(line=>{
+ let length=0
+ const segments=[]
+ for(let i=1;i<line.length;i++){
+ const [x,n]=line[i-1],dx=line[i][0]-x,dn=line[i][1]-n
+ const len=Math.hypot(dx,dn),angle=Math.atan2(-dx,dn)
+ const rail=local([x,n,angle])
+ rail(0,.035,-len/2,3.25,.045,len+.18,0x838689)
+ for(const side of [-1,1])rail(.72*side,.07,-len/2,.105,.04,len+.1,0x333e48)
+ segments.push({x,n,dx,dn,len,angle,start:length})
+ length+=len
+ }
+ return {segments,length}
+ })
  for(let i=0;i<24;i++)for(let j=0;j<4;j++)put(L-j*.5,i*.5-5.75,.05,.5,.04,.51,(i+j)%2?0xffffff:0x101521)
  for(const [g,items] of batches){
- const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial(),items.length)
+ const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({fog:g!==distant&&g!==taper}),items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
  }
+ const trams=tracks.map(({segments,length},i)=>{
+ const pieces=[]
+ function panel(x,y,z,w,h,d,color){
+ pieces.push([new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),new T.Color(color)])
+ }
+ panel(0,1.7,0,2.45,2.9,12,0xfff3cd)
+ panel(0,.76,0,2.48,.92,12.04,0x138575)
+ panel(0,2.12,0,2.5,1.15,12.08,0x19374c)
+ for(let z=-5.8;z<=5.9;z+=1.45)panel(0,2.12,z,2.54,1.2,.14,0xfff3cd)
+ panel(0,3.24,0,2.55,.23,12.2,0x45606b)
+ panel(0,3.55,0,1.7,.42,5,0x899598)
+ panel(0,2.92,0,1.2,.32,12.1,0x252937)
+ for(const side of [-1,1])panel(side*.8,1,0,.35,.24,12.12,0xffee96)
+ const tram=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),pieces.length)
+ pieces.forEach(([m,c],j)=>{tram.setMatrixAt(j,m);tram.setColorAt(j,c)})
+ scene.add(tram)
+ let distance=i?460:91,index=0
+ return (dt,restart=false)=>{
+ if(restart){distance=i?460:91;index=0}
+ distance=(distance+dt*10)%length
+ if(distance<segments[index].start)index=0
+ while(index+1<segments.length&&segments[index+1].start<=distance)index++
+ const {x,n,dx,dn,len,angle,start}=segments[index],f=(distance-start)/len
+ tram.position.set(x+dx*f,.08,-n-dn*f);tram.rotation.y=angle
+ }
+ })
  const car=new T.Group();scene.add(car)
  function box(x,y,z,w,h,d,color){
  const m=new T.Mesh(cube,new T.MeshLambertMaterial({color}));m.position.set(x,y,z);m.scale.set(w,h,d);car.add(m);return m
@@ -149,12 +232,13 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  onblur=()=>{held.clear();set(null)}
  oncontextmenu=()=>false
  let s,v,x,steer,start,last,done
- function reset(){s=v=x=steer=start=0;last=performance.now();done=false;aLatch=false;document.querySelector('[data-k="a"]').classList.remove('down');onblur();$('finish').close()}
+ function reset(){for(const move of trams)move(0,true);s=v=x=steer=start=0;last=performance.now();done=false;aLatch=false;document.querySelector('[data-k="a"]').classList.remove('down');onblur();$('finish').close()}
  $('retry').onclick=reset;$('finish').oncancel=e=>e.preventDefault();reset()
  function frame(now){
  requestAnimationFrame(frame);if(done)return
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
  if(!start&&pressed('a'))start=now
+ if(start)for(const move of trams)move(dt)
  if(pressed('b')&&aLatch){aLatch=false;document.querySelector('[data-k="a"]').classList.remove('down')}
  const off=Math.abs(x)>5.6
  v=T.MathUtils.clamp(v+dt*(pressed('b')?-18:off&&v>5?-15:pressed('a')?8.8:-3),0,off&&v<=5?5:36)
