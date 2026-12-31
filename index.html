@@ -343,35 +343,55 @@ function game(data){
  const levels=ring.map(p=>ground(p.x,p.y))
  foundation=Math.max(...levels)
  let bottom=Math.min(...levels)-foundation-.6
- // サクラマチ。地図の外周を各段で縮め、元の高さに庭園まで収める。
+ // PLATEAU 熊本市2022の東棟。地上輪郭を屋根まで保つ。
  if(coords[0]===-910.6&&coords[1]===-148.1){
  const startVertex=vertices.length
- const center=new T.Vector2(-885,-219)
- const front=local([-839.7,-270,1.41],foundation)
- const glass=0x28607a,ivory=0xfff4dc
- for(let level=0;level<3;level++){
- const base=h*level/3,top=h*(level+1)/3
- if(level)bottom=base
- band(top-.85,glass)
- band(top-.45,ivory)
- band(top,0x478635)
+ const glass=0x285772,ivory=0xfff4dc
+ band(3.9,glass);band(4.6,ivory);band(5,0x548935)
+ band(h-1,glass);band(h-.35,ivory);band(h,0x548935)
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
- face(0x80b948,...tri.map(i=>[ring[i],top]))
- // 長い辺に沿って低木を並べる。
+ face(0x83ab56,...tri.map(i=>[ring[i],h]))
+ // 東面の曲線に沿う庇と植栽。短い辺は壁の帯だけ残す。
  ring.forEach((a,i)=>{
- const b=ring[(i+1)%ring.length],count=Math.floor(a.distanceTo(b)/5)
- for(let j=0;j<count;j++){
- const p=a.clone().lerp(b,(j+.5)/count).lerp(center,.04)
- block(new T.Vector3(p.x,top+.12,-p.y),0,3.3,1.9,3.3,j%2?0x438739:0x689e36,crown,foundation)
- }
+ const b=ring[(i+1)%ring.length],w=a.distanceTo(b)
+ if(a.x<-843||b.y<=a.y||w<4)return
+ const edge=local([a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x)],foundation)
+ for(const y of [4.25,h-.65])edge(w/2,y,.6,w+.4,.45,2,ivory)
+ for(let x=2;x<w;x+=4)edge(x,h+.4,-1.4,3.6,1.8,3,0x478635,crown)
  })
- for(const p of ring)p.lerp(center,.23)
+ // 広場から見て左が住宅、右がホテル。上層の幅と奥行きは概略。
+ const front=local([-839.7,-270,1.41],foundation)
+ // 両棟をつなぐ低層部と屋上庭園。
+ front(44,14,-48,118,10,47,ivory,distant)
+ for(const y of [11,16])front(44,y,-48,118.4,3.2,47.5,glass,distant)
+ front(44,19,-48,119,.6,48,0x79a752,distant)
+ for(let i=-10;i<=100;i+=6)front(i,20,-27,5,2.8,4,0x478635,crown)
+ for(const [x,z,w,d,top,housing] of [[4,-42,46,28,59.9,true],[83,-47,39,26,51,false]]){
+ front(x,(19+top)/2,z,w,top-19,d,housing?0x657481:glass,distant)
+ for(let y=21;y<top;y+=3.8)
+ front(x,y,z,w+1,housing?1.25:.46,d+(housing?3:1),ivory,distant)
+ for(let i=-3;i<=3;i++)
+ front(x+i*w/7,(19+top)/2,z+d/2,housing?1.1:.4,top-19,1,ivory,distant)
+ front(x,top-.45,z,w+1,.9,d+1,ivory,distant)
  }
- // 辛島公園側のガラスの入口とひさし。
- front(8,1.12,2.5,19,2.24,3,0x17394e)
- for(let i=0;i<=16;i+=2)front(i,1.12,4.02,.14,2.24,.16,ivory)
- front(8,2.35,3.5,22,.3,5,ivory)
- // 熊本城と一緒に遠くからも見えるように描く。
+ // 花畑広場側。舗装は地形に沿わせ、道路より低くする。
+ front(10,-.08,39,52,.06,80,0xd4c6ae,paving)
+ for(let i=-14;i<=34;i+=6)front(i,-.04,39,.15,.02,80,0xb4a58f,paving)
+ front(10,-.025,38,8,.02,78,0xf1e5cc,paving)
+ const tree=local([-839.7,-270,1.41])
+ for(const i of [-10,26])for(const z of [15,29]){
+ tree(i,.32,z,4,.64,7,ivory)
+ tree(i,1.9,z,.36,3.8,.36,0x77543b)
+ tree(i,4,z,4,4.6,4,0x519747,crown)
+ }
+ front(8,1.95,2,19,3.9,4.4,0x122939)
+ for(let i=2;i<=14;i+=3){
+ front(i,1.6,4.26,2.8,3.2,.1,0x5896ab)
+ front(i,1.6,4.35,.12,3.2,.12,ivory)
+ }
+ front(8,3.95,5,22,.45,7,ivory)
+ front(8,3.65,8.3,21,.16,.18,0xffc457)
+ for(const i of [-1,17])front(i,1.8,7,.36,4,.36,ivory)
  gardenVertices.push(...vertices.splice(startVertex))
  gardenColors.push(...colors.splice(startVertex))
  continue
@@ -557,8 +577,8 @@ function game(data){
  const length=Math.hypot(side,along)
  const arm=local([x,n,a+Math.atan2(along,side)],ground(x,n))
  const rise=ground(x,n)-ground(px,pn)
- put(side,3.1-rise/2,-along,.19,6.52+rise,.19,0x445361)
- arm(length/2,6.18,0,length,.19,.2,0x445361)
+ put(side,3.1-rise/2,-along,.11,6.52+rise,.11,0x445361)
+ arm(length/2,6.18,0,length,.1,.1,0x445361)
  return
  }
  }
