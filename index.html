@@ -440,8 +440,7 @@ function game(data){
  }
  heads.instanceMatrix.needsUpdate=parts.instanceMatrix.needsUpdate=true
  }
- let elapsed=0,notice=0,score=100
- $('score').textContent='100点'
+ let elapsed,notice,score
  function updateSignals(dt,previous){
  elapsed+=dt
  stops.forEach((stop,i)=>{
@@ -636,8 +635,10 @@ function game(data){
  const tram=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),pieces.length)
  pieces.forEach(([m,c],j)=>{tram.setMatrixAt(j,m);tram.setColorAt(j,c)})
  scene.add(tram)
- let distance=i?460:145,index=0
- return dt=>{
+ const initial=i?460:145
+ let distance=initial,index=0
+ return (dt,reset=false)=>{
+ if(reset){distance=initial;index=0}
  distance=(distance+dt*10)%length
  if(distance<segments[index].start)index=0
  while(index+1<segments.length&&segments[index+1].start<=distance)index++
@@ -703,21 +704,38 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  // 水道町の西行き。停止線の手前に車の先端を合わせる。
  const departure=stops.find(s=>s.x===0&&s.n===0&&s.ux<-.9)
  const setback=7+1.7+2
- let x=departure.x-departure.ux*setback,n=departure.n-departure.un*setback
- let yaw=departure.a,v=0,steer=0,start=false,last=performance.now()
+ let x,n,yaw,v,steer,start,last,brake,nose,arrival
  const front=()=>({x:x-1.7*Math.sin(yaw),n:n+1.7*Math.cos(yaw)})
  const topSpeed=50/3.6
- let brake=0
- let nose=front()
- let patrol,arrival=0
- $('restart').onclick=()=>location.reload()
+ const patrol=new T.Group()
+ function restart(){
+ car.remove(patrol)
+ arrival=0
+ x=departure.x-departure.ux*setback
+ n=departure.n-departure.un*setback
+ yaw=departure.a
+ nose=front()
+ v=steer=brake=elapsed=notice=0
+ start=aLatch=false
+ held.clear()
+ updateButtons()
+ boundaryMessage=""
+ score=100
+ $('score').textContent=score+'点'
+ $('result').hidden=true
+ document.querySelector('footer').style.display=''
+ for(const move of trams)move(0,true)
+ last=performance.now()
+ requestAnimationFrame(frame)
+ }
+ $('restart').onclick=restart
  function arrest(){
  v=0
  document.querySelector('footer').style.display='none'
- patrol=new T.Group()
  car.add(patrol)
  patrol.rotation.y=Math.PI
  patrol.position.set(2.4,0,-24)
+ if(patrol.children.length)return
  const white=0xffffff
  const part=(...args)=>box(...args,patrol)
  part(0,.47,0,1.78,.45,4,black)
@@ -733,20 +751,19 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  }
  }
  function frame(now){
- if(!$('result').hidden)return
- requestAnimationFrame(frame)
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
- if(patrol){
+ if(patrol.parent){
  arrival+=dt
  patrol.position.z=-1-23*Math.max(0,1-arrival/2)**2
- if(arrival>=2.4&&$('result').hidden){
+ if(arrival>=2.4){
  $('points').textContent=score+'点'
  $('msg').textContent=''
  $('result').hidden=false
- }
+ }else requestAnimationFrame(frame)
  renderer.render(scene,cam)
  return
  }
+ requestAnimationFrame(frame)
  if(!start&&pressed('a'))start=now
  for(const move of trams)move(start?dt:0)
  if(pressed('b')&&aLatch){aLatch=false;updateButtons()}
@@ -788,9 +805,9 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':!start?(departure.phase===2?'赤信号　青になったら出発':'アクセルをタップでスタート'):boundaryMessage||(off?'路肩で減速中':'')
+ $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':!start?(departure.phase===2?'赤信号　青になったら出発':'アクセルをタップでスタート'):boundaryMessage||(off?'路肩で減速中':'')
  renderer.render(scene,cam)
  }
- requestAnimationFrame(frame)
+ restart()
 }
 </script></html>
