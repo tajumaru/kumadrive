@@ -70,6 +70,7 @@ function game(data){
  const angle=Math.atan2(-dx,dn),put=local([x,n,angle])
  const segment={x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
  if(pedestrian){
+ segment.setback=i===points.length-4?(points[1]<N?9:13):0
  malls.push(segment)
  put(0,-.08,-len/2,width,.04,len+1,0xe2b888)
  continue
@@ -91,6 +92,32 @@ function game(data){
  return (dx-t*s.ux)**2+(dn-t*s.un)**2<=s.r*s.r
  })
  }
+ // 車道・軌道・商店街への出入口では歩道を切る。
+ function sidewalks(rails){
+ const paths=roads.concat(malls,rails)
+ for(const s of roads){
+ const nearby=paths.filter(t=>t!==s&&Math.abs(t.x-s.x)<s.len+t.len+t.r+s.r+2&&Math.abs(t.n-s.n)<s.len+t.len+t.r+s.r+2)
+ const put=local([s.x,s.n,s.angle])
+ const count=Math.ceil(s.len),step=s.len/count
+ for(const side of [-1,1]){
+ let begin=0
+ for(let i=0;i<=count;i++){
+ const d=(i+.5)*step
+ if(i<count&&[.15,1.45].every(offset=>{
+ const a=side*(s.r+offset)
+ return !contains(nearby,s.x+s.ux*d+s.un*a,s.n+s.un*d-s.ux*a)
+ }))continue
+ const length=i*step-begin,z=-begin-length/2
+ if(length>.2){
+ put(side*(s.r+.85),.025,z,1.32,.19,length,0xbbada0)
+ put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc)
+ if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16)
+ }
+ begin=(i+1)*step
+ }
+ }
+ }
+ }
  // 交差点を避けて幅広い通りの歩道に並木を置く。
  for(const s of roads){
  if(s.r<3.5)continue
@@ -98,7 +125,9 @@ function game(data){
  const side=s.r+.95
  const x=s.x+s.ux*d-s.un*side,n=s.n+s.un*d+s.ux*side
  if(contains(roads,x,n)||contains(malls,x,n))continue
- const tree=local([x,n,0])
+ const tree=local([x-.36*s.un,n+.36*s.ux,s.angle])
+ tree(0,.23,0,.78,.34,2.6,0x84796b)
+ tree(0,.49,0,.75,.32,2.5,0x427643)
  tree(0,1.6,0,.3,3.2,.3,0x80593a)
  tree(0,4.2,0,3.1,4,3.1,rand()<.5?0x459957:0x60ad4f,leaf)
  }
@@ -119,6 +148,10 @@ function game(data){
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
+ // 地図に建物としても載っているアーケードと天守は専用の形に置き換える。
+ if((coords[0]===-726.9&&coords[1]===-323.8)||(coords[0]===-700.6&&coords[1]===410.8))continue
+ // 鶴屋本館の通町筋側の西端と東端。
+ const tsuruya=coords[0]===-235.3&&coords[1]===67.4
  let bottom=0
  function band(top,color){
  top=Math.min(top,h)
@@ -129,9 +162,31 @@ function game(data){
  })
  bottom=top
  }
+ if(tsuruya){
+ const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
+ const front=local([x,n,Math.atan2(dn,dx)]),w=Math.hypot(dx,dn)
+ const ivory=0xf4e7ce,stone=0xd0b69b,glass=0x284054
+ band(4.6,glass);band(6,stone);band(9,glass);band(h-2,ivory);band(h,stone)
+ front(w/2,4.5,-1,w,.65,3,ivory)
+ front(w/2,9,-.4,w,.8,1.3,stone)
+ front(w/2,h,-.45,w,1,1.5,ivory)
+ for(let a=2;a<w;a+=5){
+ front(a,4.6,-.25,.7,9,.85,ivory)
+ front(a,24,-.18,.42,29,.5,stone)
+ }
+ for(const a of [12,w-12]){
+ front(a,24,-.6,15,35,1.5,stone)
+ front(a,24,-1.4,11,31,.3,0x79584d)
+ for(let j=-4;j<=4;j+=2)front(a+j,24,-1.7,.75,31,.6,ivory)
+ front(a,4.7,-2,18,1,4,0x97394a)
+ }
+ front(18,h+3,13,30,7,22,ivory)
+ front(18,h+7,13,31,1,23,stone)
+ }else{
  band(2.95,0x27435a);band(3.5,trim)
  for(let y=4.5;y<h-1.5;y+=3.5){band(y,wall);band(y+1.45,0x54738a)}
  band(h-.35,wall);band(h,0xe7ebed)
+ }
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
  face(0xe7ebed,...tri.map(i=>[ring[i],h]))
  }
@@ -312,34 +367,66 @@ function game(data){
  }
  })
  }
+ sidewalks(rails)
+ // 両商店街の中心線に沿って採光屋根と左右の店先を並べる。
+ for(const s of malls){
+ const put=local([s.x,s.n,s.angle])
+ const end=s.len-s.setback
+ for(let i=-4;i<=4;i++)
+ put(i*1.32,10.6-.15*i*i,-end/2,1.36,.38,end+1,0x96cdd9)
+ for(const side of [-1,1]){
+ put(side*5.6,7.9,-end/2,.8,.65,end,0xf6ead2)
+ put(side*5.5,3,-end/2,.42,6,end,0x30465a)
+ }
+ const bays=Math.ceil(end/6),step=end/bays
+ for(let k=0;k<bays;k++){
+ const z=-step*k
+ for(const side of [-1,1]){
+ put(side*5,4,z,.34,8,.34,0xfaf1de)
+ put(side*5,3.7,z-step/2,1.3,.55,step-.15,[0xb84b42,0xe9b45e,0x258980][k%3])
+ }
+ for(let i=-4;i<=4;i++)put(i*1.32,10.4-.15*i*i,z,1.36,.4,.25,0xfaf6e5)
+ }
+ }
  if(data.arcade){
  const gate=local(data.arcade)
  for(const side of [-1,1]){
- gate(side*8,4,0,1,8,2,0xf6eee0)
- gate(side*8,4,-1,.42,8,.2,0x148d96)
+ gate(side*6.6,4.5,0,1.3,9,2,0xf6eee0)
+ gate(side*6.6,4.5,-1,.42,9,.2,0x148d96)
  }
- gate(0,8.4,0,17.5,2.8,2,0x17657a)
- gate(0,8.45,-1,15.7,1.65,.2,0xffce60)
- gate(0,10,0,18,.55,2.6,0xfaf4dd)
- for(let i=-5;i<=5;i++)gate(i*1.5,10.4+(25-i*i)*.085,0,1.55,.65,2,0x85cfdf)
- gate(0,7.2,10,16,.4,19,0xc1dfe5)
+ gate(0,8,0,15,1.9,2,0x17657a)
+ gate(0,8,-1,13,.6,.2,0xffce60)
+ for(let i=-5;i<=5;i++){
+ const y=11.4-i*i*.095
+ gate(i*1.35,(y+8.8)/2,0,1.36,y-8.8,2,0x70bfce)
+ gate(i*1.35,y,-.1,1.4,.45,2.5,0xfaf4dd)
+ }
  }
  // 天守だけ遠景の霧を外し、淡い色で距離感を出す。
  const distant=new T.BoxGeometry()
  const taper=new T.CylinderGeometry(.32,.707,1,4).rotateY(Math.PI/4)
  if(data.castle){
+ const stoneBase=new T.CylinderGeometry(.52,.707,1,4).rotateY(Math.PI/4)
  const keep=local([...data.castle,.6])
- keep(0,12,0,145,27,130,0x91ac99,taper)
- keep(0,31.5,0,43,13,37,0x758599,distant)
+ keep(0,11,0,128,23,110,0x839888,taper)
+ for(const [x,z,scale] of [[0,0,1],[29,12,.66]]){
+ const tower=(y,w,h,d,c,g=distant)=>keep(x,22+y*scale,z,w*scale,h*scale,d*scale,c,g)
+ tower(7,50,16,44,0x717b86,stoneBase)
  for(let i=0;i<4;i++){
- const y=38+i*7.4,w=32-i*5
- keep(0,y+3,0,w,6,w*.81,0xfafafa,distant)
- keep(0,y+4,0,w+.2,1.3,w*.81+.2,0x526175,distant)
- keep(0,y+7,0,w+9,i===3?6:3.5,w*.81+9,0x283951,taper)
+ const y=14+i*8,w=35-i*5,d=w*.82
+ tower(y+3,w,6,d,0xf7f5eb)
+ tower(y+2,w+.3,3,d+.3,0x324054)
+ for(let j=-2;j<=2;j++)
+ keep(x+j*w*.155*scale,22+(y+4.6)*scale,z,1.3*scale,1.6*scale,(d+.4)*scale,0x273244,distant)
+ tower(y+5.6,w+9,.85,d+9,0x1d293c)
+ tower(y+7.7,w+9,4.2,d+9,0x344356,taper)
+ }
+ for(let i=0;i<5;i++)tower(48+i,17-i*2,1.1,12-i*2,0x273449)
+ tower(53,13,1,2,0x172639)
  }
  }
  for(const [g,items] of batches){
- const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({fog:g!==distant&&g!==taper}),items.length)
+ const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({fog:g===cube||g===joint||g===leaf}),items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
  }
  const trams=tracks.map(({segments,length},i)=>{
