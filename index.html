@@ -556,11 +556,13 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  updatePeople()
  car.position.set(x,0,-n);car.rotation.y=yaw
  lamps.forEach(l=>l.material.emissive.set(pressed('b')?0xff3030:0x990000))
- const wide=cam.aspect>1,back=wide?8:9.5
+ // 速度に合わせて視野を広げ、路面と沿道の物が手前を流れるよう車に少し寄る。
+ const pace=v/topSpeed,wide=cam.aspect>1
+ const back=(wide?8:9.5)-pace*.85
 
- cam.position.set(x-ux*back,wide?3.55:4.15,-n+un*back)
+ cam.position.set(x-ux*back,(wide?3.55:4.15)-pace*.35,-n+un*back)
  cam.lookAt(x+ux*8,wide?.27:.6,-n-un*8)
- cam.fov=(wide?51:61)+v*.32;cam.updateProjectionMatrix()
+ cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
  $('msg').textContent=elapsed<notice?'赤信号 −10':!start?(departure.phase===2?'赤信号　青になったら出発':'アクセルをタップでスタート'):boundaryMessage||(off?'路肩で減速中':'')
