@@ -119,6 +119,15 @@ function game(data){
  Math.abs(v+k*b.len/2)<w+Math.abs(k)*length+Math.abs(c)*r&&
  Math.abs(dx*b.ux+dn*b.un+b.len/2)<length+h*Math.abs(c)+w*Math.abs(k)
  }
+ // 歩道の中心付近を指定。植え込みのない側で、交差点まで続く一区間を使う。
+ const walkTargets=[
+ [-1200,-893],[-1195,-789], // 熊本駅方向（駅前は地図の外）
+ [-613,551],[-781,541],[-1043,402],[-1025,392], // 熊本城・二の丸
+ [-746,-298],[-667,-285], // 辛島公園
+ [-504,-142],[-249,40], // 下通
+ [-226,271],[-122,405] // 上通
+ ]
+ const walks=[]
  function sidewalks(rails){
  const paths=surfaces.concat(malls,rails)
  for(const s of surfaces){
@@ -131,6 +140,12 @@ function game(data){
  const d=(i+.5)*step
  if(i<count&&!nearby.some(b=>crosses(s,d,side*(s.r+.755),step/2,b)))continue
  const length=i*step-begin,z=-begin-length/2
+ if(side===1&&length>12){
+ const d=begin+length/2
+ const x=s.x+s.ux*d+s.un*(s.r+.8),n=s.n+s.un*d-s.ux*(s.r+.8)
+ if(walkTargets.some(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1))
+ walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
+ }
  if(length>.2){
  put(side*(s.r+.85),.025,z,1.32,.19,length,0xbbada0,paving)
  put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
@@ -369,18 +384,24 @@ function game(data){
  }
  const up=new T.Vector3(0,1,0)
 
- const walks=roads.filter(s=>s.len>25&&s.r>=3).sort((a,b)=>Math.hypot(a.x,a.n)-Math.hypot(b.x,b.n))
- const crossings=stops.filter(s=>s.crossing).sort((a,b)=>Math.hypot(a.x,a.n)-Math.hypot(b.x,b.n))
+ // 横断歩道は信号の位置と向きで選び、渡る道路の信号を参照する。
+ const crossings=[
+ [-1105.7,-827.8,1.36], // 熊本駅方向
+ [-445.5,241.1,2.45], // 熊本城側
+ [-755.5,-330.4,-1.73], // 辛島公園
+ [-445.5,-165.5,1.25],[-445.5,-165.5,-1.88], // 下通
+ [-286.8,102,1.02],[-240.2,80,1.25],[0,0,1.24] // 通町筋・両商店街入口
+ ].map(([x,n,a])=>stops.find(s=>s.crossing&&s.x===x&&s.n===n&&Math.abs(s.a-a)<.01))
  function updatePeople(){
- for(let i=0;i<20;i++){
- const across=i%2===0
- const s=across?crossings[i/2]:walks[(i-1)*2]
-
- const d=across?s.crossing:2+(s.len-4)*(.5+.5*Math.sin(elapsed*.09+i))
- const direction=across&&s.reverse?-1:1
- const side=across?direction*(s.r+.6)*(s.progress*2-1):-s.r-.8
- const p=new T.Vector3(s.x+s.ux*d+s.un*side,0,-s.n-s.un*d+s.ux*side)
- person(i,p,across?s.a-Math.PI/2:s.angle,!across||(s.progress>0&&s.progress<1))
+ let i=0
+ for(const s of walks){
+ const d=s.range*Math.sin(elapsed*.09+i)
+ person(i++,new T.Vector3(s.x+s.ux*d,0,-s.n-s.un*d),s.angle,true)
+ }
+ for(const s of crossings){
+ const side=(s.reverse?-1:1)*(s.r+.6)*(s.progress*2-1)
+ const p=new T.Vector3(s.x+s.ux*s.crossing+s.un*side,0,-s.n-s.un*s.crossing+s.ux*side)
+ person(i++,p,s.a-Math.PI/2,s.progress>0&&s.progress<1)
  }
  heads.instanceMatrix.needsUpdate=parts.instanceMatrix.needsUpdate=true
  }
