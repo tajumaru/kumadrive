@@ -82,24 +82,65 @@ function game(data){
  batches.get(geo).push([m,new T.Color(c)])
  }
  const put=(s,x,h,...args)=>block(...pose(s,x,h),...args)
- function strip(x,w,h,c){
+ // 道路を横切る直線と各線路の交点を、コース作成時だけ求める。
+ const divided=data.tracks?.length===2
+ function trackOffset(s,line,fallback){
+ const [p,a]=pose(s),dx=Math.cos(a),dn=Math.sin(a)
+ for(let i=1;i<line.length;i++){
+ const [x,n]=line[i-1],u=line[i][0]-x,v=line[i][1]-n
+ const t=((p.x-x)*dn-(-p.z-n)*dx)/(u*dn-v*dx)
+ if(t>=0&&t<=1){
+ const offset=(x+t*u-p.x)*dx+(n+t*v+p.z)*dn
+ if(offset>0&&offset<20)return offset
+ }
+ }
+ return fallback
+ }
+ const sections=[]
+ for(let s=-40;s<L+130;s+=2){
+ const prev=sections.at(-1)
+ const near=divided?trackOffset(s,data.tracks[0],prev?.near??7):7.6
+ const far=divided?trackOffset(s,data.tracks[1],prev?.far??10):10
+ sections.push({s,near,far})
+ }
+ const section=s=>sections[Math.round((s+40)/2)]
+ function strip(center,w,h,c){
  const a=[],idx=[]
- for(let s=-40,i=0;s<L+130;s+=2,i+=2){
- for(const dx of [-w/2,w/2])a.push(...pose(s,x+dx,h)[0].toArray())
+ let i=0
+ for(const row of sections){
+ const {s}=row,x=center(row)
+ const width=typeof w==='function'?w(row):w
+ for(const dx of [-width/2,width/2])a.push(...pose(s,x+dx,h)[0].toArray())
  if(i)idx.push(i-2,i-1,i,i,i-1,i+1)
+ i+=2
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(idx)
  scene.add(new T.Mesh(g,new T.MeshBasicMaterial({color:c,side:T.DoubleSide})))
  }
- strip(0,36,-.02,0xc8c4bb);strip(0,12,0,0x424c5b)
+ // 線路の中心から2m離して白線を引き、反対側は3.5mずつ2車線。
+ strip(()=>4,44,-.02,0xc8c4bb)
+ if(divided)strip(row=>(row.far+9.5-6)/2,row=>row.far+9.5+6,0,0x424c5b)
+ else strip(()=>0,12,0,0x424c5b)
+ strip(()=>-5.6,.16,.02,0xffffff)
+ strip(()=>-6.3,.46,.03,0x919aa6)
+ strip(row=>row.near-2,.16,.02,0xffffff)
+ if(divided){
+ strip(row=>row.far+2,.16,.02,0xffffff)
+ strip(row=>row.far+9,.16,.02,0xffffff)
+ strip(row=>row.far+9.7,.46,.03,0x919aa6)
+ }else strip(()=>6.3,.46,.03,0x919aa6)
+ for(let s=-20;s<L+90;s+=9){
+ const {near,far}=section(s)
+ put(s,divided?(near-2-5.6)/2:-2.85,.02,.14,.025,4,0xffffff)
+ if(!divided)put(s,2.85,.02,.14,.025,4,0xffffff)
+ if(divided)put(s,far+5.5,.02,.14,.025,4,0xffffff)
+ }
  put(0,0,-.65,4000,1,4000,0x97ae88)
  let seed=data.seed
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(const k of [-1,1]){
- strip(k*5.6,.16,.02,0xffffff);strip(k*6.3,.46,.03,0x919aa6)
- for(let s=-20;s<L+90;s+=9)put(s,k*2.85,.02,.14,.025,4,0xffffff)
- const curb=data.tracks&&k===1?14:7.45
  for(let s=-25;s<L+100;s+=16){
+ const curb=divided&&k===1?section(s).far+10.85:7.45
  if(data.arcade&&k===-1&&Math.abs(s-305)<20)continue
  put(s,k*curb,1.6,.32,3.2,.32,0x694635)
  put(s,k*curb,4,3,4,3,rand()<.5?0x55a243:0x388960,leaf)
@@ -176,7 +217,8 @@ function game(data){
  const lit=[0x00ffac,0xffda00,0xff2424].map(c=>new T.Color(c)),dark=new T.Color(0x17212a)
  const stops=signals.map((s,i)=>{
  const line=s-7
- put(line,0,.05,11.2,.04,.55,0xffffff)
+ const right=section(line).near-2
+ put(line,(right-5.6)/2,.05,right+5.6,.04,.55,0xffffff)
  put(s,-6,3,.24,6,.24,0x445361)
  put(s,-3.6,5.7,5,.19,.2,0x445361)
  put(s,-1.2,5.7,2.65,.98,.42,0x202c38)
