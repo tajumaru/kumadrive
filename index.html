@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>通町筋 | KUMAMOTO DRIVE</title>
+<title>通町筋 | くまドラ</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#84ceff;color:white;font:bold 14px system-ui;overflow:hidden}
@@ -28,7 +28,7 @@ dialog::backdrop{background:#09233977}
 #retry,select{height:48px;width:100%}
 @media(max-height:500px){header{width:280px;left:10px;transform:none;top:6px;padding:6px 10px;gap:2px}#speed{font-size:26px}b{font-size:16px}footer{width:97%;max-width:none;grid-template-columns:70px 98px 1fr 98px 70px}footer button:nth-child(3){grid-column:4}#msg{bottom:20px;font-size:11px}}
 </style>
-<header><div><small>KUMAMOTO DRIVE</small><b id="title"></b><select id="picker" hidden></select></div><div><span id="speed">0</span> km/h</div><div class="track"><div id="bar"></div></div><div id="leftover"></div></header>
+<header><div><small>くまドラ</small><b id="title"></b><select id="picker" hidden></select></div><div><span id="speed">0</span> km/h</div><div class="track"><div id="bar"></div></div><div id="leftover"></div></header>
 <div id="msg">読み込み中…</div>
 <footer><button class="arrow" data-k="l" aria-label="左">◀</button><button data-k="b">ブレーキ</button><button data-k="a">アクセル</button><button class="arrow" data-k="r" aria-label="右">▶</button></footer>
 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
@@ -54,7 +54,7 @@ async function load(){
 load().then(game).catch(e=>{$('msg').textContent='読み込み失敗。通信とコースを確認してください';console.error(e)})
 function game(data){
  const T=THREE,P=data.points,L=P.at(-1).s
- $('title').textContent=data.name;document.title=data.name+' | KUMAMOTO DRIVE'
+ $('title').textContent=data.name;document.title=data.name+' | くまドラ'
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,420),renderer=new T.WebGLRenderer({antialias:true})
  document.body.append(renderer.domElement)
  function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
