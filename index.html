@@ -61,7 +61,8 @@ function game(data){
  // 道路と歩道は同じ中心線から作る。判定用には各区間の単位ベクトルを保存。
  const roads=[],malls=[]
  const joint=new T.CylinderGeometry(.5,.5,1,12)
- block(new T.Vector3(-380,-.25,20),0,1250,.2,1000,0x92bc83)
+ const [west,south,east,north]=data.bounds
+ block(new T.Vector3((west+east)/2,-.25,-(south+north)/2),0,east-west+120,.2,north-south+120,0x92bc83)
  function street([width,...points],pedestrian=false){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
@@ -231,7 +232,8 @@ function game(data){
  const p=new T.Vector3(x,5.7,-n)
  bulbs.setMatrixAt(i*3+j,new T.Matrix4().makeRotationY(a).setPosition(p).multiply(new T.Matrix4().makeTranslation((j-1)*.8,0,.23)))
  }
- const offset=(Math.round(x/50)*5+Math.round(n/50)*3+(Math.abs(ux)<.7?10:0)+210)%21
+ // 水道町の東西方向は赤の残り4秒から始める。
+ const offset=(Math.round(x/50)*5+Math.round(n/50)*3+(Math.abs(ux)<.7?10:0)+210-4)%21
  return {...stop,offset}
  })
  for(const s of roads){
@@ -412,7 +414,11 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  oncontextmenu=()=>false
 
  let boundaryMessage=""
- let x=0,n=0,yaw=1.244,v=0,steer=0,start=false,last=performance.now()
+ // 水道町の西行き。停止線の手前に車の先端を合わせる。
+ const departure=stops.find(s=>s.x===0&&s.n===0&&s.ux<-.9)
+ const setback=7+1.7+2
+ let x=departure.x-departure.ux*setback,n=departure.n-departure.un*setback
+ let yaw=departure.a,v=0,steer=0,start=false,last=performance.now()
  const front=()=>({x:x-1.7*Math.sin(yaw),n:n+1.7*Math.cos(yaw)})
  let nose=front()
  function frame(now){
@@ -430,8 +436,8 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  yaw-=steer*dt*Math.min(1.65,.35+v*.13)
  const ux=-Math.sin(yaw),un=Math.cos(yaw)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
- const X=T.MathUtils.clamp(nextX,-940.7,180.8)
- const N=T.MathUtils.clamp(nextN,-464.4,425.2)
+ const X=T.MathUtils.clamp(nextX,west,east)
+ const N=T.MathUtils.clamp(nextN,south,north)
  const blocked=contains(malls,X,N)&&!contains(roads,X,N)
  const edge=X!==nextX||N!==nextN
  if(!blocked){x=X;n=N}
@@ -452,7 +458,7 @@ const pressed=k=>k==='a'?aLatch||[...held.values()].includes(k):[...held.values(
  cam.fov=(wide?51:61)+v*.32;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=elapsed<notice?'赤信号 −10':!start?'アクセルをタップでスタート':boundaryMessage||(off?'路肩で減速中':'')
+ $('msg').textContent=elapsed<notice?'赤信号 −10':!start?(departure.phase===2?'赤信号　青になったら出発':'アクセルをタップでスタート'):boundaryMessage||(off?'路肩で減速中':'')
  renderer.render(scene,cam)
  }
  requestAnimationFrame(frame)

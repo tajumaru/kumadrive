@@ -1,6 +1,6 @@
-# くまドラ v7
+# くまドラ v8
 
-フォルダーごと保存して index.html を開くと、通信なしで遊べます。通町筋の水道町交差点から電車通りを西へ向いて出発します。
+フォルダーごと保存して index.html を開くと、通信なしで遊べます。通町筋の水道町交差点の手前で西を向いて信号待ちをしています。約4秒で青になります。
 
 アクセルをタップすると加速し、もう一度タップすると加速をやめます。ブレーキでも加速を解除できます。左右を押している間は車の向きが変わります。パソコンは矢印キーの上下で加速とブレーキ、左右で方向を変えます。最初から遊ぶときはページを開き直してください。
 
@@ -10,11 +10,11 @@
 
 ## 街のデータ
 
-[OpenStreetMap の指定範囲](https://api.openstreetmap.org/api/0.6/map?bbox=130.703,32.798,130.715,32.806) の車道、歩行者専用区間、信号位置を使用。幅がない道は車線数または道路の種類から推定します。市電の上下線、下通入口、熊本城は従来の courses/torichosuji.json の位置を使用しています。地図データは [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
+[OpenStreetMap の指定範囲](https://api.openstreetmap.org/api/0.6/map?bbox=130.700,32.794,130.717,32.810) の車道、歩行者専用区間、信号位置を使用。幅がない道は車線数または道路の種類から推定します。市電の上下線、下通入口、熊本城は従来の courses/torichosuji.json の位置を使用しています。地図データは [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
 
-[国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、400棟をまとめて描画します。歩行者は歩道と横断歩道に計20人です。
+[国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、1,100棟をまとめて描画します。歩行者は歩道と横断歩道に計20人です。
 
-地図を更新する場合は上記範囲の OSM XML と、CityGML 第4版の建物ファイル（49301555〜57、49301565〜67）を用意します。Python 3 と Shapely 2 で以下を実行すると city.js を作り直せます。
+地図を更新する場合は上記範囲の OSM XML と、CityGML 第4版の建物ファイル（49301555〜57、49301565〜67、49301575〜77）を用意します。Python 3 と Shapely 2 で以下を実行すると city.js を作り直せます。
 
 ```sh
 python3 tools/build_city.py map.osm 建物ファイルのあるフォルダー
