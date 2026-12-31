@@ -38,8 +38,8 @@ for way in root.findall("way"):
     width = {"白川": 72, "坪井川": 14}.get(tags.get("name"))
     if width and tags.get("waterway") == "river":
         points = [nodes[p.get("ref")] for p in way.findall("nd")]
-        rivers.append([width, [p for p in points if -1750 < p[0] < 480 and -1020 < p[1] < 1340]])
+        rivers.append([width, [p for p in points if -2590 < p[0] < 480 and -1020 < p[1] < 1340]])
 
-grid = [[height(x,n) for x in range(-1740,481,60)] for n in range(-1020,1321,60)]
+grid = [[height(x,n) for x in range(-2580,481,60)] for n in range(-1020,1321,60)]
 print("// 国土地理院 標高タイル（基盤地図情報数値標高モデル）加工 / © OpenStreetMap contributors ODbL")
 print("const terrain =", json.dumps(dict(grid=grid,rivers=rivers), separators=(",",":")))

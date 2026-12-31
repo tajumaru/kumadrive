@@ -19,8 +19,8 @@ import glob, math, re
 from city_data import read_city, write_city
 from shapely.geometry import box, Polygon, LineString, Point
 
-old = box(-1221.1, -909.1, 367.8, 870.0)
-bounds = box(-1595, -909.1, 367.8, 1203).difference(old)
+old = box(-1595, -909.1, 367.8, 1203)
+bounds = box(-2398.8, -909.1, 367.8, 1203).difference(old)
 roads = []
 road_names = {}
 signals = []
@@ -91,7 +91,8 @@ for way, (t, g) in zip(root.findall("way"), ways):
             )
 
 B = []
-for f in sorted(glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml")):
+files = glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml") if len(sys.argv) > 2 else []
+for f in sorted(files):
     for _, b in ET.iterparse(f):
         if not b.tag.endswith("}Building"):
             continue
@@ -109,19 +110,33 @@ for f in sorted(glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml")):
         b.clear()
         if bounds.contains(p.centroid) and p.is_valid and p.area > 20:
             B.append((p, float(h)))
-# v36 の道路番号・建物の順番・色を固定して外側だけ追加。
+# 配布停止時は OSM の輪郭を使う。連絡通路の屋根は建物にしない。
+if not B:
+    for t, g in ways:
+        if t.get("building", "no") in ("no", "roof") or g[0] != g[-1]:
+            continue
+        p = Polygon(g)
+        if not p.is_valid or p.area <= 20 or not bounds.contains(p.centroid):
+            continue
+        h = t.get("height", "")
+        if not re.fullmatch(r"\d+(\.\d+)?", h):
+            levels = t.get("building:levels", "")
+            h = int(levels)*3.3 if levels.isdigit() else (12 if p.area > 1000 else 7)
+        B.append((p, float(h)))
+# v51 の道路番号・建物の順番・色を固定して外側だけ追加。
 base = read_city()
-for key, count in dict(roads=562, signals=178, buildings=1141, route3=2).items():
+for key, count in dict(roads=881, signals=205, buildings=1581, route3=4).items():
     base[key] = base[key][:count]
-base["bounds"] = [-1595, -909.1, 367.8, 1203]
-base["roadNames"] = {k: v for k, v in base["roadNames"].items() if int(k) < 562}
-base["roadNames"].update({i + 562: name for i, name in road_names.items()})
-base["route3"].extend(i + 562 for i in route3)
+base["bounds"] = [-2398.8, -909.1, 367.8, 1203]
+base["roadNames"] = {k: v for k, v in base["roadNames"].items() if int(k) < 881}
+base["roadNames"].update({i + 881: name for i, name in road_names.items()})
+base["route3"].extend(i + 881 for i in route3)
 base["roads"].extend(roads)
 base["signals"].extend(signals)
 B.sort(key=lambda pair: pair[0].area, reverse=True)
-base["buildings"].extend(
-    [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:440]
-)
+hospital = Point(-2259, 1036)
+for p, h in B[:300]:
+    outline = p if p.distance(hospital) < 2 else p.simplify(0.65)
+    base["buildings"].append([round(h, 1), *flat(outline.exterior)[:-2]])
 print(len(B), len(roads), len(signals))
 write_city(base)

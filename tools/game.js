@@ -13,7 +13,7 @@ function game(data){
  const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
  // 60m 格子を南東から北西へ分割。車や支柱にも同じ三角形の高さを使う。
  function ground(x,n){
- const u=T.MathUtils.clamp(x/60+29,0,36.99999),v=T.MathUtils.clamp(n/60+17,0,38.99999)
+ const u=T.MathUtils.clamp(x/60+43,0,50.99999),v=T.MathUtils.clamp(n/60+17,0,38.99999)
  const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
  const lo=terrain.grid[j],hi=terrain.grid[j+1]
  return .1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:
@@ -293,7 +293,7 @@ function game(data){
  const side=s.r+.95
  const x=s.x+s.ux*d-s.un*side,n=s.n+s.un*d+s.ux*side
  if(contains(roads,x,n)||contains(malls,x,n))continue
- const color=rand()<.5?0x459957:0x60ad4f
+ const color=(s.x<-1595||s.x+s.ux*s.len<-1595.01?Math.abs(x%1):rand())<.5?0x459957:0x60ad4f
  if(contains(streams,x,n))continue
  if(!s.trees)s.trees=[]
  s.trees.push([d,()=>{
@@ -330,7 +330,9 @@ function game(data){
  const fukuda={name:'福田病院',x:-1337,n:-258}
  const center={name:'熊本医療センター',x:-1131,n:196}
  // 道路側から見て左端→右端。建物は地上輪郭の先頭座標で識別。
+ const jikei={name:'慈恵病院',x:-2259,n:1036}
  const hospitals=[
+ [jikei,-2299.3,1059,[-2264.4,1036.9,-2246.8,1037.9]],
  [fukuda,-1323.1,-229.7,[-1350,-249.5,-1325.2,-251.1],[-1348.4,-218,-1350,-249.5]],
  [fukuda,-1341.6,-171.6,[-1353.2,-208.8,-1322.3,-223.5]],
  [center,-1182,262.6,[-1177,191.7,-1141.3,186.9],[-1191,175.1,-1195.9,138.8]]
@@ -363,6 +365,8 @@ function game(data){
  put(-side/2,6,0,side,.17,.17,0x697987)
  namePanel(arrow+' '+site.name,x,n,a,base,6,side*2,1.48,true)
  }
+ hospitalGuide(jikei,-2219.8,985,.267,.964,3.4,'←')
+ hospitalGuide(jikei,-2148,1026.4,-1,-.026,3.4,'↑')
  hospitalGuide(fukuda,-1459,-251.3,1,-.055,4.7,'↑')
  hospitalGuide(center,-1184,129.6,1,-.238,3.4,'↖')
  // 建物の輪郭を道路と同じ32m区画に登録。車体の半対角と検査間隔分を確保。
@@ -1634,7 +1638,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  streetMap.showModal()
  drawMap()
  }
- const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],
+ const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],[jikei.x,jikei.n,jikei.name],
  [post.x,post.n,post.name],[jfc.x,jfc.n,jfc.name],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町']]
  for(const [e,b,label] of places)$('places').add(new Option(label))
  $('places').onchange=()=>{
@@ -1676,6 +1680,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  try{window.speechSynthesis?.getVoices()}catch{}
  if(!network)connect()
  goal=snap(e,b)
+ goal.label=label
  goal.dist=0
  // 目的地から逆向きに最短距離を求める。走行時は現在地から次の点をたどるだけ。
  for(const s of network)for(const a of s.ends)a.dist=Infinity
@@ -1919,7 +1924,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  function hospitalMessage(ux,un){
  if(v<=0)return ''
- for(const site of [fukuda,center]){
+ for(const site of goal?[jikei]:[fukuda,center,jikei]){
  const dx=site.x-x,dn=site.n-n,d=Math.hypot(dx,dn)
  if(d>150||d<4)continue
  // 入口前の道路へ向かう場合だけ。曲がり道では少し余裕を持たせる。
@@ -2009,7 +2014,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
 
  if(!patrol.parent)guide()
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol.parent?crash:elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':goal||arrived?'':hospitalMessage(ux,un))
+ $('msg').textContent=patrol.parent?crash:elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
  renderer.render(scene,cam)
  }
  restart()
