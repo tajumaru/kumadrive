@@ -40,7 +40,7 @@ a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:
 <header><div><small>ギャン行ってギャン</small> <strong id="score"></strong><b id="title"></b></div><div><span id="speed">0</span> km/h</div></header>
 <div id="msg">読み込み中…</div>
 <div id="result" hidden role="alert">逮捕されました<strong id="points"></strong><button id="restart">もう一度はじめる</button></div>
-<footer><div id="stick" role="group" aria-label="左右に動かしてハンドル操作"><span id="knob"></span></div><div id="drive" role="group" aria-label="上でアクセル、下でブレーキ"><span id="gas">▲ アクセル</span><i id="lever"></i><span id="stop">▼ ブレーキ</span></div></footer>
+<footer><div id="stick" role="group" aria-label="左右に動かしてハンドル操作"><span id="knob"></span></div><div id="drive" role="group" aria-label="上でアクセル、下でブレーキ。指を離しても位置を保ち、中央で解除"><span id="gas">▲ アクセル</span><i id="lever"></i><span id="stop">▼ ブレーキ</span></div></footer>
 <a style="left:8px;right:auto" href="https://www.mlit.go.jp/plateau/">PLATEAU 熊本市 2022 加工</a>
 <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
 <script src="three.min.js"></script>
@@ -743,8 +743,6 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  drive.onpointerup=drive.onpointercancel=drive.onlostpointercapture=e=>{
  if(e.pointerId!==driver)return
  driver=null
- tilt=0
- updateDrive()
  }
  const stick=$('stick'),knob=$('knob')
  let finger=null,origin=0,radius=0,turn=0
