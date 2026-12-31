@@ -79,7 +79,7 @@ function game(data){
  const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
  // 60m 格子を南東から北西へ分割。車や支柱にも同じ三角形の高さを使う。
  function ground(x,n){
- const u=T.MathUtils.clamp(x/60+22,0,29.99999),v=T.MathUtils.clamp(n/60+17,0,32.99999)
+ const u=T.MathUtils.clamp(x/60+29,0,36.99999),v=T.MathUtils.clamp(n/60+17,0,38.99999)
  const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
  const lo=terrain.grid[j],hi=terrain.grid[j+1]
  return .1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:
@@ -276,10 +276,23 @@ function game(data){
  const put=local([s.x,s.n,s.angle])
  const count=Math.ceil(s.len*2),step=s.len/count
  for(const side of [-1,1]){
- // 国道3号の上下線はどちらも進行方向の右が中央。左右の縁石の間を舗装する。
- const median=s.route3&&side===1
- const width=s.route3?(median?1.95:2.65):1.51
- if(median)put(s.r+1.1,-.075,-s.len/2,2.2,.07,s.len+.5,0xbab8ae,paving)
+ // 上下線の間は車道色で埋め、片側からだけ境界を描く。
+ if(s.name==='国道3号'&&side===1){
+ const opposite=nearby.filter(t=>t.name===s.name&&t.ux*s.ux+t.un*s.un<-.9)
+ for(let d=step/2;d<s.len;d+=step){
+ const x=s.x+s.ux*d,n=s.n+s.un*d
+ const gap=Math.sqrt(Math.min(...opposite.map(t=>distanceSquared(t,x,n))))-2*s.r
+ if(gap<=0||gap>6)continue
+ const mid=s.r+gap/2
+ put(mid,-.013,-d,gap+.15,.024,step+.2,0x505967,asphalt)
+ if(s.un>0&&!nearby.some(t=>t.name!==s.name&&crosses(s,d,mid,step/2,t,.2))){
+ if(gap>=3)put(mid,.045,-d,.4,.12,step+.03,0xaaa9a2,paving)
+ else put(mid,.009,-d,.15,.015,step+.03,0xffffff,paving)
+ }
+ }
+ continue
+ }
+ const width=s.route3?2.65:1.51
  let begin=0
  for(let i=0;i<=count;i++){
  const d=(i+.5)*step
@@ -292,10 +305,10 @@ function game(data){
  walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
  }
  if(length>.2){
- put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,median?0xbab8ae:0xbbada0,paving)
+ put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,0xbbada0,paving)
  if(s.route3)put(side*(s.r-.24),.009,z,.15,.015,length,0xffffff,paving)
  put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
- if(!median&&s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
+ if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
  // 植え込みの両端まで歩道に載る場所だけに置く。
  if(side<0&&s.road.trees)for(const [offset,plant] of s.road.trees){
  const at=offset+s.before
@@ -547,19 +560,18 @@ function game(data){
  function reserve(z,h){
  paint.push({...stop,x:x-ux*(z+h),n:n-un*(z+h),len:2*h})
  }
- // 減点位置は固定。停止線が一部だけ重なる場合は残りを描く。
+ // 描画と減点に同じ距離を使う。停止線が一部だけ重なる場合は残りを描く。
  function stopLine(left,right){
  const mid=(left+right)/2,width=right-left
  const part={...stop,x:x+un*mid,n:n-ux*mid}
- if(!blockedMark(part,-7,width/2,.25)){
- put(mid,.048,7,width,.04,.5,0xffffff)
+ if(stop.crossing||!blockedMark(part,-stop.line,width/2,.25)){
+ put(mid,.048,stop.line,width,.04,.5,0xffffff)
  }else if(width>.5){
  stopLine(left,mid)
  stopLine(mid,right)
  }
  }
- stopLine(-r,r)
- reserve(7,.25)
+
  // 進入路の直線部分に収まる場所を探す。停止線とは重ねない。
  const road=roads.find(b=>{
  if(b.r!==r)return false
@@ -568,7 +580,7 @@ function game(data){
  dot>.995&&Math.hypot(x-b.x-b.ux*b.len,n-b.n-b.un*b.len)<.15
  })
  if(road)for(let z=4.6;z<=Math.min(15,road.len-1.5);z+=.5){
- if(Math.abs(z-7)<1.8||blockedMark(stop,-z,r,1.5))continue
+ if(blockedMark(stop,-z,r,1.5))continue
  // 地図の座標と信号の角度の丸め誤差を両端から引く。
  const drift=Math.abs((x-ux*z-road.x)*road.un-(n-un*z-road.n)*road.ux)
  const margin=drift+1.5*Math.abs(ux*road.un-un*road.ux)
@@ -579,6 +591,9 @@ function game(data){
  for(let j=0;j<count;j++)put(j-(count-1)/2,.045,z,.52,.035,3,0xfafafa)
  break
  }
+ stop.line=Math.max(7,2.4-(stop.crossing||0))
+ stopLine(-r,r)
+ reserve(stop.line,.25)
  // 真横が交差道路なら、両側の道端を交差点の奥・手前へたどる。
  function support(){
  for(let distance=0;;distance++){
@@ -685,7 +700,7 @@ function game(data){
  bulbs.instanceColor.needsUpdate=true
  }
 
- const forward=(p)=> (p.x-stop.x)*stop.ux+(p.n-stop.n)*stop.un+7
+ const forward=(p)=> (p.x-stop.x)*stop.ux+(p.n-stop.n)*stop.un+stop.line
  const side=(nose.x-stop.x)*stop.un-(nose.n-stop.n)*stop.ux
  const aligned=-Math.sin(yaw)*stop.ux+Math.cos(yaw)*stop.un>.65
  if(v>0&&aligned&&phase===2&&forward(previous)<=0&&forward(nose)>0&&Math.abs(side)<=stop.r){
@@ -1019,7 +1034,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  move((e.clientX-cx)/radius,(e.clientY-cy)/radius)
  }
  pad.onpointerdown=e=>{
- if(id!==null)return
+ if(parkingMove||id!==null)return
  const rect=pad.getBoundingClientRect()
  radius=rect.width/2
  cx=rect.left+radius
@@ -1068,22 +1083,62 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateDrive()
  }
  const streetMap=$('streetMap'),openMap=$('openMap')
- let hazard=false,flashStart=0
+ let parkingMove=null,hazard=false,flashStart=0
  function setHazard(active){
+ if(!active)parkingMove=null
  hazard=active
  flashStart=elapsed
  $('hazard').setAttribute('aria-pressed',String(active))
  updateParking()
  }
  function updateParking(){
- const disabled=!hazard||v!==0||!!patrol.parent
+ const disabled=!hazard||!!parkingMove||v!==0||!!patrol.parent
  if(openMap.disabled!==disabled)openMap.disabled=disabled
  const lit=hazard&&(elapsed-flashStart)%.8<.4
  for(const lamp of indicators)lamp.material.emissive.set(lit?0xff9500:0)
  }
- $('hazard').onclick=()=>setHazard(!hazard)
+ // 左端までの経路全体に余裕がある直線だけを使う。
+ function pullOver(){
+ const fx=-Math.sin(yaw),fn=Math.cos(yaw)
+ const s=roads.find(t=>distanceSquared(t,x,n)<=t.r*t.r&&Math.abs(t.ux*fx+t.un*fn)>.96)
+ if(!s)return null
+ const sign=Math.sign(s.ux*fx+s.un*fn),ux=s.ux*sign,un=s.un*sign
+ const left=s.r+.85+(x-s.x)*un-(n-s.n)*ux
+ const ahead=Math.max(6,left*1.6,v*1.5)
+ const at=(x-s.x)*s.ux+(n-s.n)*s.un
+ if(Math.min(at,at+sign*ahead)<2||Math.max(at,at+sign*ahead)>s.len-2)return null
+ if(s.name==='国道3号'&&sign<0)return null
+ const obstacles=streams.concat(rails,malls,paint,walks.map(w=>({
+ ...w,x:w.x-w.ux*w.range,n:w.n-w.un*w.range,len:w.range*2,r:.5
+ })))
+ const X0=x,N0=n
+ const path=t=>{
+ const shift=left*t*t*(3-2*t)
+ return {X:X0+ux*ahead*t-un*shift,N:N0+un*ahead*t+ux*shift}
+ }
+ for(let i=0;i<=Math.ceil(ahead);i++){
+ const t=i/Math.ceil(ahead),{X,N}=path(t)
+ if(X<west+2||X>east-2||N<south+2||N>north-2||
+ obstacles.some(b=>distanceSquared(b,X,N)<(b.r+2)**2)||
+ roads.some(b=>b!==s&&distanceSquared(b,X,N)<(b.r+2)**2)||
+ stops.some(b=>Math.hypot(b.x-X,b.n-N)<10)||
+ sign>0&&s.trees?.some(([d])=>Math.abs(d-at-t*ahead)<2.5))return null
+ }
+ const distance=Math.hypot(ahead,left)
+ const angle=Math.atan2(-ux,un)
+ return {path,distance,angle,left,ahead,time:0,duration:Math.max(2,2*distance/Math.max(v,5))}
+ }
+ $('hazard').onclick=()=>{
+ if(parkingMove)return
+ if(hazard){setHazard(false);return}
+ resetControls()
+ steer=0
+ parkingMove=pullOver()
+ if(!parkingMove)v=0
+ setHazard(true)
+ }
  openMap.onclick=()=>{
- if(!hazard||v!==0||patrol.parent)return
+ if(!hazard||!!parkingMove||v!==0||patrol.parent)return
  resetControls()
  steer=0
  streetMap.showModal()
@@ -1115,12 +1170,13 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  ctx.lineWidth=3
  ctx.strokeStyle='white'
  ctx.fillStyle='#102039'
- for(const [e,b,label] of [[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町'],[-280,100,'通町筋']]){
+ for(const [e,b,label] of [[-1338,-217,'福田病院'],[-1130,208,'熊本医療センター'],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町'],[-280,100,'通町筋']]){
  const px=X(e),py=Y(b)
  ctx.fillRect(px-2,py-2,4,4)
+ const tx=T.MathUtils.clamp(px,ctx.measureText(label).width/2+3,w-ctx.measureText(label).width/2-3)
  const ty=py+(label==='水道町'?24:-13)
- ctx.strokeText(label,px,ty)
- ctx.fillText(label,px,ty)
+ ctx.strokeText(label,tx,ty)
+ ctx.fillText(label,tx,ty)
  }
  ctx.translate(X(x),Y(n))
  ctx.rotate(-yaw)
@@ -1136,7 +1192,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  addEventListener('resize',()=>{if(streetMap.open)drawMap()})
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
- onkeydown=e=>{if(!streetMap.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
+ onkeydown=e=>{if(!parkingMove&&!streetMap.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
  onblur=resetControls
  oncontextmenu=()=>false
@@ -1144,7 +1200,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  let boundaryMessage=""
  // 水道町の西行き。停止線の手前に車の先端を合わせる。
  const departure=stops.find(s=>s.x===0&&s.n===0&&s.ux<-.9)
- const setback=7+1.7+2
+ const setback=10.7 // v36 と同じ出発位置
  let x,n,yaw,v,steer,start,last,brake,nose,arrival
  const front=()=>({x:x-1.7*Math.sin(yaw),n:n+1.7*Math.cos(yaw)})
  const topSpeed=50/3.6
@@ -1221,10 +1277,23 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  return
  }
  requestAnimationFrame(frame)
+ if(hazard&&power>0)setHazard(false)
  if(!start&&power>0)start=now
  for(const move of trams)move(start?dt:0)
 
  const off=!contains(roads,x,n)&&!contains(rails,x,n)
+ const previous=nose
+ if(parkingMove){
+ const m=parkingMove
+ const t=Math.min(1,(m.time+=dt)/m.duration)
+ const progress=t*(2-t)
+ const {X,N}=m.path(progress)
+ x=X
+ n=N
+ yaw=m.angle+Math.atan2(6*m.left*progress*(1-progress),m.ahead)
+ v=2*m.distance*(1-t)/m.duration
+ if(t===1)parkingMove=null
+ }else{
  // 速度は m/s。ブレーキは約0.4秒かけて効きを強める。
  brake=power<0?Math.min(-power,brake+dt/.4):0
  const coast=.45+.025*v
@@ -1234,7 +1303,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const target=turn??(pressed('r')-pressed('l'))
  steer+=(target-steer)*(1-Math.exp(-10*dt))
 
- const previous=nose
+
  yaw-=steer*dt*Math.min(1.65,.35+v*.13)
  const ux=-Math.sin(yaw),un=Math.cos(yaw)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
@@ -1247,6 +1316,8 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(blocked||edge){
  v=0
  }
+ }
+ const ux=-Math.sin(yaw),un=Math.cos(yaw)
  updateStreet()
  nose=front()
  updateSignals(dt,previous)
