@@ -1,4 +1,4 @@
-# ギャン行ってギャン v25
+# ギャン行ってギャン v34
 
 フォルダーごと保存して index.html を開くと、通信なしで遊べます。通町筋の水道町交差点の手前で西を向いて信号待ちをしています。約4秒で青になります。
 
@@ -21,3 +21,13 @@ python3 tools/build_city.py map.osm 建物ファイルのあるフォルダー
 ```
 
 描画には同梱の [Three.js](THREE-LICENSE.txt) を使用します。
+
+## 地形と川
+
+[国土地理院の標高タイル](https://maps.gsi.go.jp/development/ichiran.html#dem) の値を周囲と平均し、60メートル間隔にまとめています。白川と坪井川は上記の OpenStreetMap の中心線を使い、幅はそれぞれ約72メートル、約14メートルとしました。欄干は水面と重なる道に付けています。川は景色の一部で、道を外れたときの減速は従来どおりです。
+
+上記と同じ地図を使い、以下の操作で terrain.js を作り直せます。標高を取得するのはこのときだけです。
+
+```sh
+python3 tools/build_terrain.py map.osm > terrain.js
+```
