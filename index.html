@@ -18,7 +18,9 @@ button{font:bold 15px system-ui;color:white;background:#101f32e8;border:1px soli
 #drive::before,#stick::before,#lever,#knob{grid-area:1/1}
 #stick::before{content:"";width:86%;height:4px;background:#aac6de;border-radius:4px}
 #lever,#knob{width:46%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 30%,white,#afcbe5 65%,#557594);box-shadow:0 3px 6px #0009}
-#drive{grid-column:3;position:relative}
+#drive{grid-column:3}
+#drive,#stick{position:relative}
+#drive::after,#stick::after{content:"";position:absolute;inset:-10px;border-radius:50%}
 #drive::before{content:"";height:86%;width:4px;background:linear-gradient(#bdff47,#ff6875)}
 #drive span{position:absolute;right:105%;white-space:nowrap;background:#102039ed;border-radius:10px;padding:3px 6px;font-size:12px}
 #gas{top:0;color:#bdff47}
@@ -793,61 +795,65 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
 {const wheel=new T.Mesh(new T.TorusGeometry(.16,.03,10,24),new T.MeshLambertMaterial({color:0x22262b}));wheel.position.set(0,.88,-.08);wheel.rotation.x=1.05;car.add(wheel)}
  const held=new Set(),pressed=k=>held.has(k)
  const drive=$('drive'),lever=$('lever')
- let driver=null,mid=0,travel=0,tilt=0,power=0
+ const stick=$('stick'),knob=$('knob')
+ // 円の外でも指を追い、ツマミの表示だけを円内に収める。
+ function showStick(handle,x,y){
+ const scale=58/Math.max(1,Math.hypot(x,y))
+ handle.style.transform='translate('+x*scale+'%,'+y*scale+'%)'
+ }
+ function bindStick(pad,move,release){
+ let id=null,cx,cy,radius
+ function track(e){
+ if(e.pointerId!==id)return
+ move((e.clientX-cx)/radius,(e.clientY-cy)/radius)
+ }
+ pad.onpointerdown=e=>{
+ if(id!==null)return
+ const rect=pad.getBoundingClientRect()
+ radius=rect.width/2
+ cx=rect.left+radius
+ cy=rect.top+rect.height/2
+ id=e.pointerId
+ pad.setPointerCapture(id)
+ track(e)
+ }
+ pad.onpointermove=track
+ function clear(){
+ id=null
+ if(release)release()
+ }
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+ if(e.pointerId===id)clear()
+ }
+ return clear
+ }
+ let turn=null,tilt=0,power=0,leverX=0,leverY=0
+ const clearStick=bindStick(stick,(x,y)=>{
+ turn=T.MathUtils.clamp(x,-1,1)
+ showStick(knob,x,y)
+ },()=>{
+ turn=null
+ knob.style.transform=''
+ })
+ const clearDrive=bindStick(drive,(x,y)=>{
+ leverX=x
+ leverY=y
+ tilt=-Math.sign(y)*T.MathUtils.clamp((Math.abs(y)-.1)/.9,0,1)
+ updateDrive()
+ })
  function updateDrive(){
  power=pressed('b')?-1:tilt<0?tilt:pressed('a')?1:tilt
  drive.classList.toggle('up',power>0)
  drive.classList.toggle('down',power<0)
- lever.style.transform='translateY('+(-power*58)+'%)'
+ if(power===tilt)showStick(lever,leverX,leverY)
+ else showStick(lever,0,-power)
  }
  function resetControls(){
- centerStick()
+ clearStick()
+ clearDrive()
  held.clear()
- driver=null
- tilt=0
+ leverX=leverY=tilt=0
  updateDrive()
- }
- function moveDrive(e){
- if(e.pointerId!==driver)return
- const offset=(mid-e.clientY)/travel
- tilt=Math.sign(offset)*T.MathUtils.clamp((Math.abs(offset)-.1)/.9,0,1)
- updateDrive()
- }
- drive.onpointerdown=e=>{
- if(driver!==null)return
- const rect=drive.getBoundingClientRect()
- mid=rect.top+rect.height/2
- travel=rect.height/2
- driver=e.pointerId
- drive.setPointerCapture(driver)
- moveDrive(e)
- }
- drive.onpointermove=moveDrive
- drive.onpointerup=drive.onpointercancel=drive.onlostpointercapture=e=>{
- if(e.pointerId!==driver)return
- driver=null
- }
- const stick=$('stick'),knob=$('knob')
- let finger=null,origin=0,radius=0,turn=0
- function centerStick(){
- finger=null
- turn=0
- knob.style.transform=''
- }
- stick.onpointerdown=e=>{
- if(finger!==null)return
- stick.setPointerCapture(e.pointerId)
- finger=e.pointerId
- origin=e.clientX
- radius=stick.clientWidth/2
- }
- stick.onpointermove=e=>{
- if(e.pointerId!==finger)return
- turn=T.MathUtils.clamp((e.clientX-origin)/radius,-1,1)
- knob.style.transform='translateX('+(turn*radius*.54)+'px)'
- }
- stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
- if(e.pointerId===finger)centerStick()
  }
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{if(keys[e.key]){held.add(keys[e.key]);updateDrive()}}
@@ -929,7 +935,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const acceleration=brake?-(coast+3.5*brake):power>0?power*(2.75-.12*v):-coast
  v=off&&v>5&&!brake?Math.max(5,v-15*dt)
    :T.MathUtils.clamp(v+dt*acceleration,0,off&&!brake?5:topSpeed)
- const target=finger===null?pressed('r')-pressed('l'):turn
+ const target=turn??(pressed('r')-pressed('l'))
  steer+=(target-steer)*(1-Math.exp(-10*dt))
 
  const previous=nose
