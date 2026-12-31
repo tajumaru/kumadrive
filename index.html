@@ -266,7 +266,15 @@ function game(data){
  [-613,551],[-781,541],[-1043,402],[-1025,392], // 熊本城・二の丸
  [-746,-298],[-667,-285], // 辛島公園
  [-504,-142],[-249,40], // 下通
- [-226,271],[-122,405] // 上通
+ [-226,271],[-122,405], // 上通
+ [-361,103],[-300,162],[-193,372],[-543,528],[-664,599],[-775,-26],
+ [-164,-253,'delivery'],[-384,-181,'delivery'],[-149,246,'delivery'],
+ [-140,350,'delivery'],[-108,201,'delivery'],[-590,-114,'delivery'],
+ [87,-22,'bike'],[-267,-220,'bike'],[-24,207,'bike'],[101,75,'bike'],
+ [250,761,'bike'],[-88,449,'bike'],
+ [-647,-95,'suit'],[-18,-151,'suit'],[79,16,'suit'],[-95,336,'suit'],[6,-85,'suit'],
+ [157,238,'cart'],[287,403,'cart'],[210,709,'cart'],[324,544,'cart'],
+ [131,274,'student'],[201,252,'student'],[311,754,'student'],[195,569,'student']
  ]
  const walks=[]
  function sidewalks(rails){
@@ -293,10 +301,7 @@ function game(data){
  const mid=s.r+gap/2
  if(gap<.44||nearby.some(t=>crosses(s,d,mid,step/2+.02,t,.21)))continue
  put(mid,-.013,-d,gap,.024,step+.2,0x505967,asphalt)
- if(s.un>0){
- if(gap>=3)put(mid,.045,-d,.4,.12,step+.03,0xaaa9a2,paving)
- else put(mid,.009,-d,.15,.015,step+.03,0xffffff,paving)
- }
+ if(s.un>0)put(mid,.009,-d,.15,.015,step+.03,0xffffff,paving)
  }
  continue
  }
@@ -309,8 +314,9 @@ function game(data){
  if(side===1&&length>12){
  const d=begin+length/2
  const x=s.x+s.ux*d+s.un*(s.r+.8),n=s.n+s.un*d-s.ux*(s.r+.8)
- if(walkTargets.some(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1))
- walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
+ const target=walkTargets.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
+ if(target)
+ walks.push({kind:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
  }
  if(length>.2){
  put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,0xbbada0,paving)
@@ -557,7 +563,7 @@ function game(data){
  }
  // 信号の横位置はゲームの道幅に合わせ、灯火だけ色を更新する。
  const signals=data.signals||[]
- const bulbs=new T.InstancedMesh(new T.CircleGeometry(.32,16),new T.MeshBasicMaterial(),signals.length*3)
+ const bulbs=new T.InstancedMesh(new T.CircleGeometry(.30,16),new T.MeshBasicMaterial(),signals.length*3)
  const lit=[0x00ffac,0xffda00,0xff2424].map(c=>new T.Color(c)),dark=new T.Color(0x586471)
 
  const signalHeads=[]
@@ -612,18 +618,10 @@ function game(data){
  }while(signalHeads.some(h=>Math.hypot(h.X-X,h.N-N)<3.5))
  signalHeads.push({X,N})
  const base=ground(X,N),head=local([X,N,a],base)
- // 左右の近い歩道から灯器の背面まで水平に支える。
- let side=-r-.7
- while(contains(roads,X+un*side,N-ux*side)||contains(rails,X+un*side,N-ux*side)){
- side=side<0?-side:-side-.5
- }
- const height=5.9+base-ground(X+un*side,N-ux*side)
- head(side,5.9-height/2,0,.16,height,.16,0x445361)
- head(side/2,5.83,0,Math.abs(side),.15,.16,0x445361)
- head(0,5.7,0,2.65,.98,.42,0x202c38)
+ head(0,5.7,0,2.12,.74,.16,0x202c38)
  for(let j=0;j<3;j++){
  const p=new T.Vector3(X,5.7+base,-N)
- bulbs.setMatrixAt(i*3+j,new T.Matrix4().makeRotationY(a).setPosition(p).multiply(new T.Matrix4().makeTranslation((j-1)*.8,0,.23)))
+ bulbs.setMatrixAt(i*3+j,new T.Matrix4().makeRotationY(a).setPosition(p).multiply(new T.Matrix4().makeTranslation((j-1)*.68,0,.09)))
  }
  // 水道町の東西方向は赤の残り4秒から始める。
  const offset=(Math.round(x/50)*5+Math.round(n/50)*3+(Math.abs(ux)<.7?10:0)+210-4)%21
@@ -637,43 +635,8 @@ function game(data){
  put(0,.009,-z,.14,.015,2.7,0xfff7de)
  }
  scene.add(bulbs)
+ sidewalks(rails)
  const clothes=[0xe54745,0x225bb5,0xffb31a,0x078679,0xa14b98,0xffeee1]
- const parts=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),20*4)
- const heads=new T.InstancedMesh(leaf,parts.material,20)
- for(let i=0;i<20;i++){
- heads.setColorAt(i,new T.Color(i%3?0xffcb98:0xca895f))
- parts.setColorAt(i*4,new T.Color(clothes[i%clothes.length]))
- for(let j=1;j<=3;j++)parts.setColorAt(i*4+j,new T.Color(j===3?0x33262b:0x26354c))
- }
- const model=new T.Object3D()
- function shape(mesh,i,p,y,w,h,d,angle=0){
- model.position.copy(p);model.position.y+=y
- model.rotation.y=angle;model.scale.set(w,h,d);model.updateMatrix()
- mesh.setMatrixAt(i,model.matrix)
- }
-
- for(const mesh of [parts,heads]){mesh.frustumCulled=false;scene.add(mesh)}
- const people=[]
- function person(i,p,angle,moving){
- // 歩行者の中心が車体の内側に入ったときだけ止める。
- people[i]=p
- if(v>0&&!parkingMove){
- const dx=p.x-x,dz=p.z+n
- if(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.65 &&
-    Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.6)arrest()
- }
- p.y+=ground(p.x,-p.z)
- const stride=moving ? .14*Math.sin(elapsed*9+i) : 0
- shape(heads,i,p,1.52,.44,.49,.44)
- shape(parts,i*4+3,p,1.68,.39,.16,.39,angle)
- shape(parts,i*4,p,1,.51,.74,.33,angle)
- for(const k of [-1,1]){
- const foot=p.clone().add(new T.Vector3(k*.13,0,k*stride).applyAxisAngle(up,angle))
- shape(parts,i*4+(k===1?1:2),foot,.34,.17,.68,.2,angle)
- }
- }
- const up=new T.Vector3(0,1,0)
-
  // 横断歩道は信号の位置と向きで選び、渡る道路の信号を参照する。
  const crossings=[
  [-1105.7,-827.8,1.36], // 熊本駅方向
@@ -682,18 +645,101 @@ function game(data){
  [-445.5,-165.5,1.25],[-445.5,-165.5,-1.88], // 下通
  [-286.8,102,1.02],[-240.2,80,1.25],[0,0,1.24] // 通町筋・両商店街入口
  ].map(([x,n,a])=>stops.find(s=>s.crossing&&s.x===x&&s.n===n&&Math.abs(s.a-a)<.01))
+ const cartCrossing=crossings[1] // 熊本城側の短い横断歩道
+ const count=walks.reduce((n,w)=>n+(w.kind==='student'?2:1),crossings.length)
+ const fabric=new T.MeshLambertMaterial()
+ const parts=new T.InstancedMesh(cube,fabric,count*12)
+ const heads=new T.InstancedMesh(leaf,fabric,count)
+ const wheels=new T.InstancedMesh(new T.TorusGeometry(1,.13,4,12),fabric,count*2)
+ const model=new T.Object3D()
+ const people=Array.from({length:count},()=>new T.Vector3())
+ for(const mesh of [parts,heads,wheels]){mesh.frustumCulled=false;scene.add(mesh)}
+ let blocks,rings,painted=false
+ function person(i,X,N,y,angle,moving,kind){
+ const p=people[i].set(X,y,-N)
+ // 歩行者の中心が車体の内側に入ったときだけ止める。
+ people[i]=p
+ if(v>0&&!parkingMove){
+ const dx=p.x-x,dz=p.z+n
+ if(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.65 &&
+    Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.6)arrest()
+ }
+ p.y+=ground(p.x,-p.z)
+ const bike=kind==='bike'||kind==='delivery',cart=kind==='cart'
+ const sin=Math.sin(angle),cos=Math.cos(angle)
+ // 正面はローカルの -Z。色と部品の順番は最初に決めて共有する。
+ function shape(mesh,index,color,X,Y,Z,w,h,d,turn=0,tilt=0){
+ model.position.set(p.x+X*cos+Z*sin,p.y+Y,p.z-X*sin+Z*cos)
+ model.rotation.set(tilt,angle+turn,0,'YXZ')
+ model.scale.set(w,h,d);model.updateMatrix()
+ mesh.setMatrixAt(index,model.matrix)
+ if(!painted)mesh.setColorAt(index,new T.Color(color))
+ }
+ function box(color,X,Y,Z,w,h,d,tilt){
+ shape(parts,blocks++,color,X,Y,Z,w,h,d,0,tilt)
+ }
+ function wheel(z,r){
+ shape(wheels,rings++,0x171b24,0,r,z,r,r,r,Math.PI/2)
+ }
+ const navy=0x192844,red=0xf31926
+ const shirt=kind==='suit'?0x343743:kind==='student'?0xfffffa:cart?0xa55383:
+ kind==='delivery'?0x17494c:clothes[i%clothes.length]
+ shape(heads,i,i%3?0xffcb98:0xca895f,0,1.52,0,.44,.49,.44)
+ box(cart?0xdad6cf:0x33262b,0,1.68,0,.39,.16,.39)
+ box(shirt,0,1,0,.51,.74,.33)
+ const stride=moving ? .14*Math.sin(elapsed*(cart?5:9)+i):0
+ for(const k of [-1,1])box(navy,k*.13,bike ? .53:.34,bike?-.12:k*stride,.17,bike ? .46:.68,.2)
+ if(bike){
+ const frame=kind==='bike'?red:0x263943
+ wheel(-.55,.32);wheel(.55,.32)
+ box(frame,0,.51,0,.14,.15,1.13)
+ box(frame,0,.68,-.49,.11,.79,.11,.18)
+ box(frame,0,.49,.35,.1,.13,.59,.72)
+ box(0x232632,0,1.05,-.42,.62,.07,.08)
+ for(const k of [-1,1])box(shirt,k*.23,1.12,-.22,.11,.13,.52,.42)
+ if(kind==='delivery'){
+ box(0x008660,0,1.15,.44,.78,.83,.54)
+ box(0xbfff50,0,1.36,.44,.8,.12,.56)
+ }
+ }else if(cart){
+ wheel(-.86,.12);wheel(-.42,.12)
+ box(0x694237,0,.46,-.65,.56,.49,.58)
+ box(0xd4bf90,0,.73,-.65,.59,.09,.61)
+ for(const k of [-1,1])box(shirt,k*.21,.96,-.26,.13,.13,.59,.62)
+ }else if(kind==='student'||kind==='suit'){
+ box(kind==='student'?navy:red,0,1.17,-.18,.09,.38,.04)
+ if(kind==='student'){
+ box(navy,0,.72,0,.53,.31,.36)
+ box(navy,0,1.05,.26,.45,.58,.22)
+ }else{
+ box(0x242128,.35,.55,0,.17,.4,.61)
+ box(shirt,.31,1,0,.12,.63,.15)
+ }
+ }
+ }
+
  function updatePeople(){
  let i=0
+ blocks=rings=0
  for(const s of walks){
- const d=s.range*Math.sin(elapsed*.09+i)
- person(i++,new T.Vector3(s.x+s.ux*d,.12,-s.n-s.un*d),s.angle,true)
+ const kind=s.kind
+ const speed=kind==='bike'||kind==='delivery'?3.4:kind==='suit'?1.75:kind==='cart'?1.22:1.32
+ const pause=kind==='delivery'?4:kind==='cart'?2:0
+ const duration=2*s.range/speed,leg=duration+pause
+ const t=elapsed+i*3.7,reverse=Math.floor(t/leg)%2
+ const d=(reverse?-1:1)*(Math.min(t%leg,duration)*speed-s.range)
+ const offsets=kind==='student'?[-.31,.31]:[0]
+ for(const side of offsets)person(i++,s.x+s.ux*d+s.un*side,s.n+s.un*d-s.ux*side,
+ .12,s.angle+reverse*Math.PI,t%leg<duration,kind)
  }
  for(const s of crossings){
  const side=(s.reverse?-1:1)*(s.r+.6)*(s.progress*2-1)
- const p=new T.Vector3(s.x+s.ux*s.crossing+s.un*side,0,-s.n-s.un*s.crossing+s.ux*side)
- person(i++,p,s.a-Math.PI/2,s.progress>0&&s.progress<1)
+ person(i++,s.x+s.ux*s.crossing+s.un*side,s.n+s.un*s.crossing-s.ux*side,
+ 0,s.a-Math.PI/2+s.reverse*Math.PI,s.progress>0&&s.progress<1,s===cartCrossing?'cart':undefined)
  }
- heads.instanceMatrix.needsUpdate=parts.instanceMatrix.needsUpdate=true
+ painted=true
+ parts.count=blocks;wheels.count=rings
+ heads.instanceMatrix.needsUpdate=parts.instanceMatrix.needsUpdate=wheels.instanceMatrix.needsUpdate=true
  }
  let elapsed,notice,score
  function updateSignals(dt,previous){
@@ -701,9 +747,10 @@ function game(data){
  stops.forEach((stop,i)=>{
  const t=(elapsed+stop.offset)%21
  const phase=t<10?0:t<13?1:2
- // 赤の前後に半秒ずつ余裕を取り、次の周期は反対岸から渡る。
+ // 赤の間に渡り切り、次の周期は反対岸から渡る。
  stop.reverse=Math.floor((elapsed+stop.offset)/21)%2
- stop.progress=phase===2?T.MathUtils.clamp((t-13.5)/7,0,1):0
+ const margin=stop===cartCrossing ? .1:.5
+ stop.progress=phase===2?T.MathUtils.clamp((t-13-margin)/(8-2*margin),0,1):0
  if(stop.phase!==phase){
  stop.phase=phase
  for(let j=0;j<3;j++)bulbs.setColorAt(i*3+j,j===phase?lit[j]:dark)
@@ -719,7 +766,6 @@ function game(data){
  }
  })
  }
- sidewalks(rails)
  // 両商店街の中心線に沿って採光屋根と左右の店先を並べる。
  for(const s of malls){
  const put=local([s.x,s.n,s.angle])
