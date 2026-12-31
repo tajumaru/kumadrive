@@ -15,7 +15,8 @@ N = {
 ways = [
     (tags(w), [N[e.get("ref")] for e in w.findall("nd")]) for w in root.findall("way")
 ]
-import json, glob, math, re
+import glob, math, re
+from city_data import read_city, write_city
 from shapely.geometry import box, Polygon, LineString, Point
 
 old = box(-1221.1, -909.1, 367.8, 870.0)
@@ -109,7 +110,7 @@ for f in sorted(glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml")):
         if bounds.contains(p.centroid) and p.is_valid and p.area > 20:
             B.append((p, float(h)))
 # v36 の道路番号・建物の順番・色を固定して外側だけ追加。
-base = json.loads(open("city.js").read().split(" = ", 1)[1].rstrip(";\n"))
+base = read_city()
 for key, count in dict(roads=562, signals=178, buildings=1141, route3=2).items():
     base[key] = base[key][:count]
 base["bounds"] = [-1595, -909.1, 367.8, 1203]
@@ -123,8 +124,4 @@ base["buildings"].extend(
     [round(h, 1), *flat(p.simplify(0.65).exterior)[:-2]] for p, h in B[:440]
 )
 print(len(B), len(roads), len(signals))
-open("city.js", "w").write(
-    "const city = "
-    + json.dumps(base, ensure_ascii=False, separators=(",", ":"))
-    + ";\n"
-)
+write_city(base)
