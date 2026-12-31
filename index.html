@@ -391,6 +391,7 @@ function game(data){
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
  drape(tri.map(i=>new T.Vector3(ring[i].x,-.11,-ring[i].y)),0x92bc83)
  }
+ const jfc={name:'日本政策金融公庫',x:-17.7,n:-106.3}
  const fukuda={name:'福田病院',x:-1337,n:-258}
  const center={name:'熊本医療センター',x:-1131,n:196}
  // 道路側から見て左端→右端。建物は地上輪郭の先頭座標で識別。
@@ -569,6 +570,37 @@ function game(data){
  for(const j of [-5,5])put(j,1.8,3,.4,3.6,.4,white)
  hospitalPanel(hospital[0].name,x,n,a,foundation,6.4,hospital[0]===center?29:19,3.6)
  }
+ }else if(coords[0]===-18.1&&coords[1]===-89.8){
+ // 熊本支店。西の道路沿いの辺を基準に窓と看板を配置。
+ const [e,b,E,B]=coords,a=Math.atan2(B-b,E-e),x=(e+E)/2,n=(b+B)/2
+ const front=local([x,n,a],foundation),stone=0xb4a38c,glass=0x294861,bronze=0x655546
+ band(3.8,glass);band(4.2,bronze);band(11.6,stone)
+ for(let y=11.6;y+3<h;y+=3.6){band(y+2.3,glass);band(y+2.55,bronze);band(y+3.6,stone)}
+ band(h,stone)
+ for(let i=-10;i<=10;i+=2){
+ front(i,1.9,0,.18,3.8,.24,bronze)
+ front(i,(11.6+h)/2,0,.32,h-11.6,.28,stone)
+ }
+ front(0,3.8,.8,7,.24,1.8,bronze)
+ const canvas=document.createElement('canvas')
+ canvas.width=1024;canvas.height=160
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#103561';ctx.fillRect(0,0,1024,160)
+ ctx.fillStyle='#e5b85b';ctx.fillRect(0,151,1024,9)
+ ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.font='bold 120px sans-serif'
+ ctx.fillText(jfc.name,512,80)
+ const ink=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)})
+ function panel(angle,offset,y,w,height){
+ const sign=new T.Mesh(new T.PlaneGeometry(w,height),ink)
+ sign.rotation.y=angle
+ sign.position.set(x+offset*Math.sin(a)+.17*Math.sin(angle),foundation+y,-n+offset*Math.cos(a)+.17*Math.cos(angle))
+ scene.add(sign)
+ }
+ front(0,9.8,.1,21,3.3,.3,bronze)
+ panel(a,.1,9.8,21,3.3)
+ front(0,6,3,.3,1.25,6,bronze)
+ for(const side of [-1,1])panel(a+side*Math.PI/2,3,6,6,1.25)
  }else if(tsuruya){
  const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
  const front=local([x,n,Math.atan2(dn,dx)],foundation),w=Math.hypot(dx,dn)
@@ -1530,11 +1562,11 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  ctx.lineWidth=3
  ctx.strokeStyle='white'
  ctx.fillStyle='#102039'
- for(const [e,b,label] of [[-1338,-217,'福田病院'],[-1130,208,'熊本医療センター'],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町'],[-280,100,'通町筋']]){
+ for(const [e,b,label] of [[-1338,-217,'福田病院'],[-1130,208,'熊本医療センター'],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[jfc.x,jfc.n,jfc.name],[0,0,'水道町'],[-280,100,'通町筋']]){
  const px=X(e),py=Y(b)
  ctx.fillRect(px-2,py-2,4,4)
- const tx=T.MathUtils.clamp(px,ctx.measureText(label).width/2+3,w-ctx.measureText(label).width/2-3)
- const ty=py+(label==='水道町'?24:-13)
+ const tx=T.MathUtils.clamp(px+(label==='水道町'?32:0),ctx.measureText(label).width/2+3,w-ctx.measureText(label).width/2-3)
+ const ty=label===jfc.name?Math.max(py+16,Y(0)+42):py+(label==='水道町'?24:-13)
  ctx.strokeText(label,tx,ty)
  ctx.fillText(label,tx,ty)
  }
