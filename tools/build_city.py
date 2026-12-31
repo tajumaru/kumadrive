@@ -23,6 +23,7 @@ bounds = box(-1221.1, -909.1, 367.8, 870.0)
 city = {k: D[k] for k in ["name", "source", "seed", "tracks", "arcade", "castle"]}
 city["bounds"] = bounds.bounds
 roads = []
+road_names = {}
 malls = []
 signals = []
 S = {
@@ -70,6 +71,14 @@ for way, (t, g) in zip(root.findall("way"), ways):
         if l.length:
             if way.get("id") in ("673582663", "673582664"):
                 route3.append(len(roads))
+            name = t.get("name", "").split("（")[0]
+            # 水道町から市役所前までの上下線と、そこから辛島町へ曲がる区間。
+            if way.get("id") in ("24768317", "66444559"):
+                name = "通町筋"
+            elif way.get("id") in ("1338538544", "1338765350"):
+                name = "電車通り"
+            if name:
+                road_names[len(roads)] = name
             roads.append([round(w, 1), *flat(l)])
     for i, p in enumerate(g):
         if p not in S or not bounds.contains(Point(p)):
@@ -84,7 +93,7 @@ for way, (t, g) in zip(root.findall("way"), ways):
             signals.append(
                 [*map(lambda v: round(v, 1), p), round(a, 4), round(w, 1), int(one)]
             )
-city.update(roads=roads, malls=malls, signals=signals)
+city.update(roads=roads, roadNames=road_names, malls=malls, signals=signals)
 B = []
 for f in sorted(glob.glob(sys.argv[2] + "/*_bldg_6697_op.gml")):
     for _, b in ET.iterparse(f):

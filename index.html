@@ -9,7 +9,7 @@ canvas{position:absolute;inset:0;z-index:-2}
 header,footer{position:absolute;left:50%;transform:translateX(-50%);width:min(94%,620px)}
 header{top:max(12px,env(safe-area-inset-top));background:#0c1c30ed;padding:13px 16px;border-radius:17px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:9px;box-shadow:0 5px 18px #14283733}
 small{font-size:10px;letter-spacing:2px;color:#c2fc51}
-b{font-size:21px;display:block}
+b{font-size:21px;display:block;min-height:1lh}
 #score{color:#c2fc51;font-size:17px}
 #speed{font:italic 900 42px Arial;letter-spacing:-2px}
 footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:7px}
@@ -52,7 +52,7 @@ const $=id=>document.getElementById(id)
 game(city)
 function game(data){
  const T=THREE
- $('title').textContent=data.name;document.title=data.name+' | ギャン行ってギャン'
+ document.title=data.name+' | ギャン行ってギャン'
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,1100),renderer=new T.WebGLRenderer({antialias:true})
  document.body.append(renderer.domElement)
  function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
@@ -81,12 +81,12 @@ function game(data){
  const joint=new T.CylinderGeometry(.5,.5,1,12)
  const [west,south,east,north]=data.bounds
  block(new T.Vector3((west+east)/2,-.25,-(south+north)/2),0,east-west+120,.2,north-south+120,0xbcbdbb)
- function street([width,...points],pedestrian=false,route3=false){
+ function street([width,...points],pedestrian=false,route3=false,name=''){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
  if(!len)continue
  const angle=Math.atan2(-dx,dn),put=local([x,n,angle])
- const segment={route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
+ const segment={name,route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
  if(pedestrian){
  segment.setback=i===points.length-4?(points[1]<N?9:13):0
  malls.push(segment)
@@ -109,14 +109,42 @@ function game(data){
 
  }
  }
- data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i)))
+ data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i]))
  data.malls.forEach(row=>street([9,...row],true))
- function contains(segments,x,n){
- return segments.some(s=>{
+ function distanceSquared(s,x,n){
  const dx=x-s.x,dn=n-s.n
  const t=T.MathUtils.clamp(dx*s.ux+dn*s.un,0,s.len)
- return (dx-t*s.ux)**2+(dn-t*s.un)**2<=s.r*s.r
- })
+ return (dx-t*s.ux)**2+(dn-t*s.un)**2
+ }
+ function contains(segments,x,n){
+ return segments.some(s=>distanceSquared(s,x,n)<=s.r*s.r)
+ }
+ // 32m 四方に区切り、車のいる区画にかかる道だけを調べる。
+ const streetCells=new Map()
+ const cell=v=>Math.floor(v/32)
+ for(const s of roads){
+ const X=s.x+s.ux*s.len,N=s.n+s.un*s.len
+ for(let i=cell(Math.min(s.x,X)-s.r);i<=cell(Math.max(s.x,X)+s.r);i++){
+ for(let j=cell(Math.min(s.n,N)-s.r);j<=cell(Math.max(s.n,N)+s.r);j++){
+ const key=i+','+j
+ if(!streetCells.has(key))streetCells.set(key,[])
+ streetCells.get(key).push(s)
+ }
+ }
+ }
+ function updateStreet(){
+ const ux=-Math.sin(yaw),un=Math.cos(yaw)
+ let best=Infinity,name=''
+ for(const s of streetCells.get(cell(x)+','+cell(n))||[]){
+ const d=distanceSquared(s,x,n)
+ if(d>s.r*s.r)continue
+ // 交差点では車の向きに近い道を優先。無名の道も同じ条件で選ぶ。
+ const cost=d/(s.r*s.r)+2*(ux*s.un-un*s.ux)**2
+ if(cost<best){best=cost;name=s.name}
+ }
+ // 上下線の間の市電軌道も走行可能。
+ if(best===Infinity&&contains(rails,x,n))name=x<-440?'電車通り':'通町筋'
+ if($('title').textContent!==name)$('title').textContent=name
  }
  // 歩道の長方形と、道の両端の丸み・端から少し延びた舗装を調べる。
  function crosses(s,d,a,h,b,w){
@@ -922,6 +950,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  x=departure.x-departure.ux*setback
  n=departure.n-departure.un*setback
  yaw=departure.a
+ updateStreet()
  nose=front()
  v=steer=brake=elapsed=notice=0
  start=false
@@ -998,6 +1027,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(blocked||edge){
  v=0
  }
+ updateStreet()
  nose=front()
  updateSignals(dt,previous)
  updatePeople()
