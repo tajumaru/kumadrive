@@ -42,6 +42,7 @@ a{position:absolute;bottom:2px;color:white;font-size:10px;right:8px;text-shadow:
 #restart{display:block;width:100%;height:50px;margin-top:12px;background:#bdff47;color:#122335}
 #parking:not([hidden]){position:absolute;right:0;top:calc(100% + 8px);display:flex;gap:6px}
 #parking button,dialog button{height:44px;padding:0 14px;border-radius:13px}
+@media(max-width:380px){#parking button{padding:0 8px}}
 #hazard::before{content:"△ ";color:#ff7373}
 #hazard[aria-pressed=true]{background:#ac2735;border-color:white}
 #hazard[aria-pressed=true]::before{color:white}
@@ -52,7 +53,7 @@ dialog::backdrop{background:#071526b8}
 dialog form{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 #mapCanvas{position:static;display:block;width:100%;height:min(72vh,700px,100vh - 110px);border-radius:10px;background:#d3e3d7}
 </style>
-<header><div><small>ギャン行ってギャン</small> <strong id="score"></strong><b id="title"></b></div><div><span id="speed">0</span> km/h</div><div id="parking"><button id="hazard" aria-pressed="false">ハザード</button><button id="openMap" disabled>地図</button></div></header>
+<header><div><small>ギャン行ってギャン</small> <strong id="score"></strong><b id="title"></b></div><div><span id="speed">0</span> km/h</div><div id="parking"><button id="uturn">Uターン</button><button id="hazard" aria-pressed="false">ハザード</button><button id="openMap" disabled>地図</button></div></header>
 <dialog id="streetMap" aria-label="街の地図"><form method="dialog">↑ 北　<span style="color:#ff9882">▲ 現在地</span><button>運転に戻る</button></form><canvas id="mapCanvas"></canvas></dialog>
 <div id="msg">読み込み中…</div>
 <div id="result" hidden role="alert">逮捕されました<strong id="points"></strong><button id="restart">もう一度はじめる</button></div>
@@ -1166,6 +1167,8 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updateParking()
  }
  function updateParking(){
+ $('uturn').disabled=hazard||!!parkingMove
+ $('hazard').disabled=!!parkingMove?.uturn
  const disabled=!hazard||!!parkingMove||v!==0||!!patrol.parent
  if(openMap.disabled!==disabled)openMap.disabled=disabled
  const lit=hazard&&(elapsed-flashStart)%.8<.4
@@ -1184,12 +1187,79 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  // 道路の中心から左を正とする。車幅と切り返しの余裕を残す。
  const laneOffset=s=>Math.min(s.r/2,1.6)
+ let refusedUntil=0
+ function planTurn(){
+ const fx=-Math.sin(yaw),fn=Math.cos(yaw)
+ const s=travelRoad(fx,fn)
+ if(!s||s.r<5)return null
+ const dot=s.ux*fx+s.un*fn
+ if(Math.abs(dot)<.98)return null
+ const ux=s.ux*Math.sign(dot),un=s.un*Math.sign(dot)
+ const left=(n-s.n)*ux-(x-s.x)*un
+ if(left<0||left>s.r-1)return null
+ // 左端に寄せて右へ半円を描き、反対側の車線中央へ戻す。
+ const radius=3.65,arc=Math.PI*radius,exit=8
+ const approach=Math.max(10,(v*v-9)/5+2)
+ const ahead=approach+arc+exit
+ const angle=Math.atan2(-ux,un)
+ const initial=Math.atan2(fx*(-un)+fn*ux,Math.abs(dot))
+ const X0=x,N0=n
+ function path(d){
+ let forward,side,a
+ if(d<approach){
+ const t=d/approach,shift=radius-left,slope=Math.tan(initial)
+ forward=d
+ side=shift*t*t*(3-2*t)+slope*d*(1-t)**2
+ a=angle+Math.atan(6*shift*t*(1-t)/approach+slope*(1-t)*(1-3*t))
+ }else if(d<approach+arc){
+ const t=(d-approach)/radius
+ forward=approach+radius*Math.sin(t)
+ side=radius*Math.cos(t)-left
+ a=angle-t
+ }else{
+ const t=(d-approach-arc)/exit,shift=radius-s.r/2
+ forward=approach-exit*t
+ side=-radius-left+shift*t*t*(3-2*t)
+ a=angle-Math.PI-Math.atan(6*shift*t*(1-t)/exit)
+ }
+ return {X:X0+ux*forward-un*side,N:N0+un*forward+ux*side,angle:a}
+ }
+ // 車体の余裕を含め、橋・交差する道・停止線と横断歩道を全行程で除く。
+ const samples=Math.ceil(ahead*2)
+ for(let i=0;i<=samples;i++){
+ const {X,N}=path(ahead*i/samples)
+ const along=(X-s.x)*s.ux+(N-s.n)*s.un
+ if(along<2||along>s.len-2||Math.abs((N-s.n)*ux-(X-s.x)*un)>s.r-1||
+ X<west+2||X>east-2||N<south+2||N>north-2||
+ obstacles.some(b=>distanceSquared(b,X,N)<(b.r+2)**2)||
+ roads.some(b=>b!==s&&distanceSquared(b,X,N)<(b.r+2)**2)||
+ stops.some(b=>Math.hypot(b.x-X,b.n-N)<10))return null
+ }
+ return {uturn:true,path,ahead,done:0}
+ }
+ $('uturn').onclick=()=>{
+ if(parkingMove||hazard||patrol.parent)return
+ const move=planTurn()
+ if(!move){refusedUntil=elapsed+1.6;return}
+ resetControls()
+ steer=brake=refusedUntil=0
+ boundaryMessage=''
+ start=start||performance.now()
+ parkingMove=move
+ }
  function autoDrive(dt){
  if(!dt)return
  if(parkingMove.search)parkingMove=pullOver()||parkingMove
  const m=parkingMove
  let X,N,angle,speed,done
- if(m.search){
+ if(m.uturn){
+ speed=v+T.MathUtils.clamp(3-v,-2.5*dt,2*dt)
+ done=Math.min(m.ahead,m.done+(v+speed)*dt/2)
+ const next=m.path(done)
+ X=next.X
+ N=next.N
+ angle=next.angle
+ }else if(m.search){
  let fx=-Math.sin(yaw),fn=Math.cos(yaw)
  let s=m.road||travelRoad(fx,fn)
  if(s){
@@ -1272,7 +1342,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  for(const p of people){
  const dx=p.x-X,dn=-p.z-N,along=dx*ux+dn*un
- if(along>0&&along<2.8&&Math.abs(dx*un-dn*ux)<1.15){
+ if(along>(m.uturn?-2:0)&&along<2.8&&Math.abs(dx*un-dn*ux)<1.15){
  v=0
  return
  }
@@ -1284,7 +1354,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(!m.search){
  m.done=done
  if(done>=m.ahead){
- if(!m.returning){
+ if(!m.returning&&!m.uturn){
  v=0
  parked=m
  }
@@ -1442,7 +1512,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  yaw=departure.a
  updateStreet()
  nose=front()
- v=steer=brake=elapsed=notice=0
+ v=steer=brake=elapsed=notice=refusedUntil=0
  setHazard(false)
  start=false
  resetControls()
@@ -1519,22 +1589,25 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }else{
  // 速度は m/s。ブレーキは約0.4秒かけて効きを強める。
  brake=power<0?Math.min(-power,brake+dt/.4):0
- const coast=.45+.025*v
- const acceleration=brake?-(coast+3.5*brake):power>0?power*(2.75-.12*v):-coast
- v=off&&v>5&&!brake?Math.max(5,v-15*dt)
-   :T.MathUtils.clamp(v+dt*acceleration,0,off&&!brake?5:topSpeed)
  const target=turn??(pressed('r')-pressed('l'))
  steer+=(target-steer)*(1-Math.exp(-10*dt))
-
-
- yaw-=steer*dt*Math.min(1.65,.35+v*.13)
- const ux=-Math.sin(yaw),un=Math.cos(yaw)
+ const amount=Math.abs(steer)
+ const coast=.45+.025*v
+ const acceleration=brake?-(coast+3.5*brake):power>0?power*(2.75-.12*v):-coast
+ // 深く切るほどアクセルを緩め、全切りでは約15 km/hへ近づける。
+ const limit=topSpeed-(topSpeed-4.2)*amount
+ const accel=amount<.001?acceleration:Math.min(acceleration,Math.max(-2.5*amount,(limit-v)*1.5))
+ v=off&&v>5&&!brake?Math.max(5,v-15*dt)
+   :T.MathUtils.clamp(v+dt*accel,0,off&&!brake?5:topSpeed)
+ // 走行距離に応じて向きを変え、高速では旋回半径を広げる。
+ const delta=-steer*v*dt/(3.65+.065*v*v)
+ const ux=-Math.sin(yaw+delta/2),un=Math.cos(yaw+delta/2)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
  const X=T.MathUtils.clamp(nextX,west,east)
  const N=T.MathUtils.clamp(nextN,south,north)
  const blocked=contains(malls,X,N)&&!contains(roads,X,N)
  const edge=X!==nextX||N!==nextN
- if(!blocked){x=X;n=N}
+ if(!blocked){x=X;n=N;if(!edge)yaw+=delta}
  if(v>0)boundaryMessage=blocked?"歩行者専用":edge?"街の端です":""
  if(blocked||edge){
  v=0
@@ -1561,7 +1634,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
+ $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':'')
  renderer.render(scene,cam)
  }
  restart()
