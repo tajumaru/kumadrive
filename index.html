@@ -562,17 +562,64 @@ function game(data){
  }
  }
  if(data.arcade){
+ const [east,north,angle]=data.arcade
  const gate=local(data.arcade)
+ const ivory=0xeeeae0,steel=0x415969
  for(const side of [-1,1]){
- gate(side*6.6,4.5,0,1.3,9,2,0xf6eee0)
- gate(side*6.6,4.5,-1,.42,9,.2,0x148d96)
+ gate(side*6.5,6,0,1,12,2,ivory)
+ gate(side*6.5,3,-1,.48,6,.12,steel)
  }
- gate(0,8,0,15,1.9,2,0x17657a)
- gate(0,8,-1,13,.6,.2,0xffce60)
- for(let i=-5;i<=5;i++){
- const y=11.4-i*i*.095
- gate(i*1.35,(y+8.8)/2,0,1.36,y-8.8,2,0x70bfce)
- gate(i*1.35,y,-.1,1.4,.45,2.5,0xfaf4dd)
+ // 庇の下面、縁取り、通りに向かって伸びる梁。
+ gate(0,5.8,-1.6,14.6,.38,5.8,ivory)
+ gate(0,5.85,-4.5,14.6,.22,.12,steel)
+ for(let i=-4;i<=4;i++)gate(i*1.6,5.55,-1.6,.12,.18,5.7,steel)
+
+ // ガラスと文字を一枚に描き、中央が通り側へ膨らむように曲げる。
+ const glass=document.createElement('canvas')
+ glass.width=1024;glass.height=512
+ const ctx=glass.getContext('2d')
+ const sky=ctx.createLinearGradient(0,0,0,512)
+ sky.addColorStop(0,'#256184')
+ sky.addColorStop(.58,'#8ccde4')
+ sky.addColorStop(1,'#315269')
+ ctx.fillStyle=sky;ctx.fillRect(0,0,1024,512)
+ for(let i=0;i<12;i++){
+ const x=i*1024/12
+ ctx.fillStyle='rgba(255,255,255,'+(.22*Math.cos(i*.7)**2)+')'
+ ctx.fillRect(x,0,86,512)
+ ctx.fillStyle='#294554';ctx.fillRect(x,0,6,512)
+ ctx.fillStyle='#dcedf2';ctx.fillRect(x+6,0,3,512)
+ }
+ for(let y=0;y<=512;y+=128){
+ ctx.fillStyle='#304b59';ctx.fillRect(0,y-4,1024,8)
+ ctx.fillStyle='#e4ebea';ctx.fillRect(0,y,1024,3)
+ }
+ ctx.textAlign='center'
+ ctx.strokeStyle='#143749';ctx.lineWidth=10
+ ctx.fillStyle='white'
+ function lettering(label,y,font){
+ ctx.font=font
+ ctx.strokeText(label,512,y)
+ ctx.fillText(label,512,y)
+ }
+ lettering('Shintengai',115,'italic bold 96px serif')
+ lettering('SHIMOTORI',262,'bold 138px sans-serif')
+ const facade=new T.PlaneGeometry(14,6,12)
+ const points=facade.attributes.position
+ for(let i=0;i<points.count;i++){
+ const t=points.getX(i)/7
+ points.setZ(i,2.6-3*t*t)
+ }
+ const front=new T.Mesh(facade,new T.MeshBasicMaterial({map:new T.CanvasTexture(glass)}))
+ front.rotation.y=angle+Math.PI
+ front.position.set(east,9,-north)
+ scene.add(front)
+ // 各ガラス面の上端に合わせて笠木を置く。
+ for(let i=-6;i<6;i++){
+ const t=(2*i+1)/12
+ const center=new T.Vector3(7*t,3,3*t*t+3/144-2.6)
+ center.applyAxisAngle(new T.Vector3(0,1,0),angle).add(front.position)
+ block(center,angle-Math.atan2(6*t,7),Math.hypot(7/6,t)+.04,.25,.42,ivory)
  }
  }
 
