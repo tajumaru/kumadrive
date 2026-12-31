@@ -1466,9 +1466,154 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  if(!hazard||!!parkingMove||v!==0||patrol.parent)return
  resetControls()
  steer=0
+ if(goal)route()
  streetMap.showModal()
  drawMap()
  }
+ const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],
+ [jfc.x,jfc.n,jfc.name],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町']]
+ for(const [e,b,label] of places)$('places').add(new Option(label))
+ $('places').onchange=()=>{
+ const p=places[$('places').selectedIndex-1]
+ if(p)selectGoal(...p)
+ }
+ let network,goal,path=[],spoken='',muted=false,arrived=0,nextCheck=0
+ const gap=(a,b)=>Math.hypot(a.x-b.x,a.n-b.n)
+ // 道の端点を共有し、水道町から通れる道だけを残す。
+ function connect(){
+ const nodes=new Map()
+ function node(x,n){
+ const key=Math.round(x*10)+','+Math.round(n*10)
+ if(!nodes.has(key))nodes.set(key,{x,n,links:[]})
+ return nodes.get(key)
+ }
+ for(const s of roads){
+ const a=node(s.x,s.n),b=node(s.x+s.len*s.ux,s.n+s.len*s.un)
+ a.links.push(b)
+ b.links.push(a)
+ s.ends=[a,b]
+ }
+ const set=new Set([node(0,0)])
+ for(const a of set)for(const b of a.links)set.add(b)
+ network=roads.filter(s=>set.has(s.ends[0]))
+ }
+ function snap(e,b,driving=false){
+ let best=Infinity,road
+ for(const s of network){
+ const cost=distanceSquared(s,e,b)+(driving?12*(1-Math.abs(s.un*Math.cos(yaw)-s.ux*Math.sin(yaw))):0)
+ if(cost<best){best=cost;road=s}
+ }
+ const t=T.MathUtils.clamp((e-road.x)*road.ux+(b-road.n)*road.un,0,road.len)
+ return {x:road.x+t*road.ux,n:road.n+t*road.un,road}
+ }
+ function selectGoal(e,b,label='指定地点'){
+ try{window.speechSynthesis?.getVoices()}catch{}
+ if(!network)connect()
+ goal=snap(e,b)
+ goal.dist=0
+ // 目的地から逆向きに最短距離を求める。走行時は現在地から次の点をたどるだけ。
+ for(const s of network)for(const a of s.ends)a.dist=Infinity
+ const queue=new Set()
+ function relax(a,b){
+ const d=b.dist+gap(a,b)
+ if(d<a.dist){a.dist=d;a.next=b;queue.add(a)}
+ }
+ for(const a of goal.road.ends)relax(a,goal)
+ while(queue.size){
+ let a
+ for(const b of queue)if(!a||b.dist<a.dist)a=b
+ queue.delete(a)
+ for(const b of a.links)relax(b,a)
+ }
+ silence()
+ spoken=''
+ arrived=nextCheck=0
+ $('places').selectedIndex=places.findIndex(p=>p[2]===label)+1
+ $('destination').textContent='目的地　'+label
+ $('cancelRoute').hidden=false
+ route()
+ drawMap()
+ }
+ function route(){
+ const p=snap(x,n,true)
+ const [a,b]=p.road.ends
+ let next=p.road===goal.road?goal:a.dist+gap(a,p)<=b.dist+gap(b,p)?a:b
+ p.dist=gap(p,next)+next.dist
+ path=[p]
+ for(;next;next=next.next)if(gap(path[path.length-1],next)>.01)path.push(next)
+ return p
+ }
+ function silence(){
+ try{window.speechSynthesis?.cancel()}catch{}
+ }
+ function say(line,key){
+ if($('direction').textContent!==line)$('direction').textContent=line
+ if(key===spoken)return
+ spoken=key
+ if(muted)return
+ try{
+ const voice=new SpeechSynthesisUtterance(line.replace(/m/g,'メートル'))
+ voice.lang='ja-JP'
+ const voices=speechSynthesis.getVoices()
+ const local=voices.find(v=>v.localService&&/^ja/i.test(v.lang))
+ if(!local)return
+ voice.voice=local
+ silence()
+ speechSynthesis.speak(voice)
+ }catch{}
+ }
+ $('voice').onclick=()=>{
+ muted=!muted
+ $('voice').textContent=muted?'声を出す':'声を止める'
+ silence()
+ spoken=''
+ }
+ function clearRoute(){
+ goal=null
+ path=[]
+ arrived=0
+ $('guide').hidden=$('cancelRoute').hidden=true
+ $('destination').textContent='地図をタップして目的地を選択'
+ $('places').selectedIndex=0
+ silence()
+ spoken=''
+ if(streetMap.open)drawMap()
+ }
+ $('endRoute').onclick=$('cancelRoute').onclick=clearRoute
+ function guide(){
+ if(arrived&&elapsed>=arrived)clearRoute()
+ if(!goal||elapsed<nextCheck)return
+ nextCheck=elapsed+.2
+ const p=route()
+ $('guide').hidden=false
+ $('actions').hidden=false
+ const d=Math.max(p.dist,gap({x,n},goal))
+ if(d<=15){
+ clearRoute()
+ arrived=elapsed+4
+ $('guide').hidden=false
+ $('actions').hidden=true
+ return say('到着しました','着')
+ }
+ const first=path[1]
+ if(gap(p,{x,n})>15)return say('道路に戻ってください','外')
+ if(first&&(first.n-p.n)*Math.cos(yaw)-(first.x-p.x)*Math.sin(yaw)<-.65*gap(first,p))
+ return say('進行方向を確認してください','逆')
+ for(let i=1;i<path.length-1;i++){
+ const a=path[i-1],b=path[i],c=path[i+1]
+ const meters=p.dist-b.dist
+ if(meters>300)break
+ const dx=b.x-a.x,dn=b.n-a.n,X=c.x-b.x,N=c.n-b.n
+ if(dx*X+dn*N>.82*gap(a,b)*gap(b,c))continue
+ const side=dx*N-dn*X>0?'左':'右'
+ const lane=meters<=80?'。'+side+'側の車線へ寄ってください':''
+ return say('あと'+Math.max(1,Math.round(meters))+'m、'+side+'折です'+lane,
+ side+b.x+','+b.n+':'+(meters<=30?0:meters<=80?1:meters<=150?2:3))
+ }
+ if(d<=60)return say('まもなく到着です','近')
+ say('目的地まであと'+Math.round(d)+'m、道なりです','直')
+ }
+
  function drawMap(){
  const canvas=$('mapCanvas'),w=canvas.clientWidth,h=canvas.clientHeight
  const ratio=Math.min(devicePixelRatio,2)
@@ -1490,12 +1635,28 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  ctx.stroke()
  }
  }
+ canvas.onclick=event=>{
+ selectGoal((event.offsetX-w/2)/scale+(west+east)/2,(h/2-event.offsetY)/scale+(north+south)/2)
+ }
+ if(goal){
+ ctx.beginPath()
+ ctx.moveTo(X(x),Y(n))
+ for(const p of path)ctx.lineTo(X(p.x),Y(p.n))
+ ctx.strokeStyle='#0061ff'
+ ctx.lineWidth=4
+ ctx.stroke()
+ ctx.beginPath()
+ ctx.arc(X(goal.x),Y(goal.n),7,0,7)
+ ctx.fillStyle='#ffcf30'
+ ctx.fill()
+ ctx.stroke()
+ }
  ctx.font='bold 13px system-ui'
  ctx.textAlign='center'
  ctx.lineWidth=3
  ctx.strokeStyle='white'
  ctx.fillStyle='#102039'
- for(const [e,b,label] of [[-1338,-217,'福田病院'],[-1130,208,'熊本医療センター'],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[jfc.x,jfc.n,jfc.name],[0,0,'水道町'],[-280,100,'通町筋']]){
+ for(const [e,b,label] of [...places,[-280,100,'通町筋']]){
  const px=X(e),py=Y(b)
  ctx.fillRect(px-2,py-2,4,4)
  const tx=T.MathUtils.clamp(px+(label==='水道町'?32:0),ctx.measureText(label).width/2+3,w-ctx.measureText(label).width/2-3)
@@ -1554,6 +1715,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  $('restart').onclick=restart
  function arrest(){
+ clearRoute()
  resetControls()
  v=0
  document.querySelector('footer').style.display='none'
@@ -1670,8 +1832,9 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  cam.lookAt(x+ux*8,eye(8)+(wide?.27:.6),-n-un*8)
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
+ if(!patrol.parent)guide()
  $('speed').textContent=Math.round(v*3.6)
- $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':hospitalMessage(ux,un))
+ $('msg').textContent=patrol.parent?'歩行者にぶつかりました':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off?'路肩で減速中':goal||arrived?'':hospitalMessage(ux,un))
  renderer.render(scene,cam)
  }
  restart()
