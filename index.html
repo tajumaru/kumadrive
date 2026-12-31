@@ -278,33 +278,51 @@ function game(data){
  ]
  const walks=[]
  function sidewalks(rails){
+ // 国道3号は北行きから対向車線の中心まで、交差点でも同じ高さで舗装する。
+ // 区間の長さや曲がる位置が上下線で違うので、端点も含めて最寄りの点を探す。
+ const route=surfaces.filter(s=>s.name==='国道3号')
+ const median=new Map()
+ for(const s of route){
+ if(s.un<=0)continue
+ const opposite=route.filter(t=>t.un<0&&s.ux*t.ux+s.un*t.un<0)
+ if(!opposite.length)continue
+ const pieces=[],count=Math.ceil(s.len/2)
+ median.set(s,pieces)
+ let prev
+ for(let i=0;i<=count;i++){
+ const d=s.len*i/count,x=s.x+s.ux*d,n=s.n+s.un*d
+ let best=Infinity,other
+ for(const t of opposite){
+ const along=T.MathUtils.clamp((x-t.x)*t.ux+(n-t.n)*t.un,0,t.len)
+ const X=t.x+t.ux*along,N=t.n+t.un*along
+ const dist=(X-x)**2+(N-n)**2
+ if(dist<best){best=dist;other=new T.Vector3(X,0,-N)}
+ }
+ const here=new T.Vector3(x,0,-n),mid=here.clone().lerp(other,.5)
+ if(prev){
+ drape([prev.here,prev.other,other,here],0x505967,roadTop)
+ const dx=mid.x-prev.mid.x,dn=prev.mid.z-mid.z,len=Math.hypot(dx,dn)
+ if(len)pieces.push({x:prev.mid.x,n:-prev.mid.z,ux:dx/len,un:dn/len,len,r:Math.max(0,Math.sqrt(best)/2-s.r)})
+ }
+ prev={here,other,mid}
+ }
+ }
+ // 横から入る道の歩道も上下線の間には作らない。
  const paths=surfaces.concat(malls,rails)
  for(const s of surfaces){
- const nearby=paths.filter(t=>t!==s&&Math.abs(t.x-s.x)<s.len+t.len+t.r+s.r+2&&Math.abs(t.n-s.n)<s.len+t.len+t.r+s.r+2)
+ const close=t=>t!==s&&Math.abs(t.x-s.x)<s.len+t.len+t.r+s.r+2&&Math.abs(t.n-s.n)<s.len+t.len+t.r+s.r+2
+ const nearby=paths.filter(close)
+ for(const m of median.get(s)||[]){
+ if(m.r<.22||nearby.some(t=>crosses(m,m.len/2,0,m.len/2,t,.21)))continue
+ local([m.x,m.n,Math.atan2(-m.ux,m.un)])(0,.009,-m.len/2,.15,.015,m.len+.03,0xffffff,paving)
+ }
+ if(s.name!=='国道3号')for(const road of nearby){
+ if(median.has(road))nearby.push(...median.get(road).filter(close))
+ }
  const put=local([s.x,s.n,s.angle])
  const count=Math.ceil(s.len*2),step=s.len/count
  for(const side of [-1,1]){
- // 上下線の間は車道色で埋め、片側からだけ境界を描く。
- if(s.name==='国道3号'&&side===1){
- const opposite=nearby.filter(t=>t.name===s.name&&t.ux*s.ux+t.un*s.un<-.9)
- for(let d=step/2;d<s.len;d+=step){
- const x=s.x+s.ux*d,n=s.n+s.un*d
- // 真横の線が対向車線の区間内を通る場合だけ、両端の距離を測る。
- let gap=Infinity
- for(const t of opposite){
- const dot=s.ux*t.ux+s.un*t.un
- const across=((t.x-x)*t.un-(t.n-n)*t.ux)/dot
- const along=(x+s.un*across-t.x)*t.ux+(n-s.ux*across-t.n)*t.un
- if(across>0&&along>=0&&along<=t.len)gap=Math.min(gap,across+t.r/dot-s.r)
- }
- if(gap<=0||gap>4)continue
- const mid=s.r+gap/2
- if(gap<.44||nearby.some(t=>crosses(s,d,mid,step/2+.02,t,.21)))continue
- put(mid,-.013,-d,gap,.024,step+.2,0x505967,asphalt)
- if(s.un>0)put(mid,.009,-d,.15,.015,step+.03,0xffffff,paving)
- }
- continue
- }
+ if(s.name==='国道3号'&&side===1)continue
  const width=s.route3?2.65:1.51
  let begin=0
  for(let i=0;i<=count;i++){
