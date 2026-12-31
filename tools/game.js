@@ -1477,7 +1477,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  const p=places[$('places').selectedIndex-1]
  if(p)selectGoal(...p)
  }
- let network,goal,path=[],spoken='',muted=false,arrived=0,nextCheck=0
+ let network,goal,path=[],spoken='',muted=true,arrived=0,nextCheck=0
  const gap=(a,b)=>Math.hypot(a.x-b.x,a.n-b.n)
  // 道の端点を共有し、水道町から通れる道だけを残す。
  function connect(){
