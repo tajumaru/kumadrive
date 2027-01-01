@@ -241,6 +241,8 @@ function game(data){
  [131,274,'student'],[201,252,'student'],[311,754,'student'],[195,569,'student']
  ]
  const walks=[]
+ const downtown=[[-760,-185,14],[0,0,14]]
+
  function sidewalks(rails){
  // 国道3号は北行きから対向車線の中心まで、交差点でも同じ高さで舗装する。
  // 区間の長さや曲がる位置が上下線で違うので、端点も含めて最寄りの点を探す。
@@ -293,12 +295,17 @@ function game(data){
  const d=(i+.5)*step
  if(i<count&&!nearby.some(b=>crosses(s,d,side*(s.r+width/2),step/2,b,width/2)))continue
  const length=i*step-begin,z=-begin-length/2
- if(side===1&&length>12){
+ if(length>12){
  const d=begin+length/2
- const x=s.x+s.ux*d+s.un*(s.r+.8),n=s.n+s.un*d-s.ux*(s.r+.8)
+ const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
  const target=walkTargets.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
- if(target)
+ const area=downtown.find(([X,N,left])=>left&&Math.hypot(x-X,n-N)<190)
+ if(side===1&&target)
  walks.push({kind:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
+ else if(area&&s.r>=3&&!nearBuilding(x,n,.4)){
+ area[2]--
+ walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2)})
+ }
  }
  if(length>.2){
  put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,0xbbada0,paving)
@@ -434,6 +441,8 @@ function game(data){
  }
  for(const row of data.buildings||[]){
  let [h,...coords]=row
+ // 駅舎の輪郭内に階段がある。入口を壁で塞がず、連絡橋と一緒に屋根を描く。
+ if(coords[0]===1238.9&&coords[1]===-936.9){rand();rand();continue}
  const ring=[]
  for(let i=0;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
  // 下通などのアーケードは道路を覆う屋根。
@@ -833,6 +842,15 @@ function game(data){
  [-445.5,-165.5,1.25],[-445.5,-165.5,-1.88], // 下通
  [-286.8,102,1.02],[-240.2,80,1.25],[0,0,1.24] // 通町筋・両商店街入口
  ].map(([x,n,a])=>stops.find(s=>s.crossing&&s.x===x&&s.n===n&&Math.abs(s.a-a)<.01))
+ // 下通の通路を左右に分け、交差点の手前で折り返す。
+ for(const s of malls){
+ if(s.n>110||s.len<18)continue
+ for(const side of [-2,-.7,.7,2]){
+ const d=s.len/2
+ walks.push({x:s.x+s.ux*d+s.un*side,n:s.n+s.un*d-s.ux*side,
+ angle:s.angle,ux:s.ux,un:s.un,range:d-3})
+ }
+ }
  const cartCrossing=crossings[1] // 熊本城側の短い横断歩道
  const count=walks.reduce((n,w)=>n+(w.kind==='student'?2:1),crossings.length)
  const fabric=new T.MeshLambertMaterial()
@@ -911,6 +929,10 @@ function game(data){
  blocks=rings=0
  for(const s of walks){
  const kind=s.kind
+ // 普通の歩行者は遠くでは前回の4部品をそのまま使う。
+ if(painted&&!kind&&(s.x-(walking?wx:x))**2+(s.n-(walking?wn:n))**2>180**2){
+ i++;blocks+=4;continue
+ }
  const speed=kind==='bike'||kind==='delivery'?3.4:kind==='suit'?1.75:kind==='cart'?1.22:1.32
  const pause=kind==='delivery'?4:kind==='cart'?2:0
  const duration=2*s.range/speed,leg=duration+pause
@@ -1212,6 +1234,50 @@ function game(data){
  pier(0,-.38,0,5.6,.76,2,0xa5a69f)
  }
  }
+ // 新水前寺駅の連絡橋と階段。OSM 682900731, 682900729/730, 1467225622/625。
+ const stairs=[],topY=deck+.65
+ function walkway([x,n,h],[X,N,H],width,rail=false){
+ const len=Math.hypot(X-x,N-n),ux=(X-x)/len,un=(N-n)/len
+ stairs.push({x,n,h,H,len,ux,un,r:width/2})
+ const put=local([x,n,Math.atan2(-ux,un)],0)
+ const steps=Math.max(1,Math.ceil(Math.abs(H-h)/.18)),run=len/steps
+ for(let j=0;j<steps;j++){
+ const y=h+(H-h)*(j+.5)/steps,z=-run*(j+.5)
+ put(0,y-.21,z,width,.42,run+.06,0xbac2c5)
+ if(rail&&j<steps-3)for(const side of [-1,1]){
+ const offset=side*(width/2-.06)
+ put(offset,y+1,z,.12,.12,run+.05,0x487485)
+ if(steps===1||j%3===0)put(offset,y+.49,z,.09,1,.09,0x487485)
+ }
+ }
+ }
+ const ne=[1267.3,-902.5,topY],sw=[1232.5,-939.1,topY]
+ walkway(sw,ne,3.6)
+ const span=local([sw[0],sw[1],Math.atan2(sw[0]-ne[0],ne[1]-sw[1])],topY)
+ span(0,2.9,4,11,.35,13,0x83969c)
+ for(const side of [-1,1]){
+ for(let d=2;d<49;d++){
+ if(side===1&&(Math.abs(d-21)<2||Math.abs(d-30)<2))continue
+ span(side*1.73,1,-d,.12,.13,1.02,0x487485)
+ span(side*1.73,.48,-d,.09,1,.09,0x487485)
+ }
+ }
+ for(const [x,n] of [sw,ne]){
+ const put=local([x,n,0],topY)
+ put(0,-3.65,0,1.1,7,1.1,0xaab0b2)
+ }
+ function flight(x,n,end,corner,landing){
+ const foot=[x,n,ground(x,n)+.12]
+ if(!corner)return walkway(foot,end,2,true)
+ const y=foot[2]+(topY-foot[2])*.4
+ walkway(foot,[...corner,y],2,true)
+ walkway([...corner,y],[...landing,y],2)
+ walkway([...landing,y],end,2,true)
+ }
+ flight(1231.9,-943.2,sw,[1236,-947.5],[1238.4,-945.3])
+ flight(1272.7,-901.5,ne,[1275.5,-904.7],[1272.3,-908.1])
+ flight(1264.3,-926.4,[1253.4,-917.1,topY])
+ flight(1258.2,-932.9,[1247.1,-923.7,topY])
  // 銀座橋際から国道3号本線の東縁。写真から壁高を約4.5mと見積もった。
  const wall=[[-202,-390],[-262.5,-453.5],[-278.8,-467.8],[-297,-481],[-345,-508.4]]
  for(let i=1;i<wall.length;i++){
@@ -2193,7 +2259,7 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{
  if((e.code==='KeyH'||e.key?.toLowerCase()==='h')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)$('hazard').click()
- if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
+ if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){if(walking&&!held.size)basis=heading;held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
  onblur=resetControls
  oncontextmenu=()=>false
@@ -2206,6 +2272,38 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  const front=()=>({x:x-1.7*Math.sin(yaw),n:n+1.7*Math.cos(yaw)})
  const topSpeed=60/3.6
  const referenceSpeed=50/3.6 // 旋回時の減速とカメラは従来の速度を基準にする
+ // 衝突地点から道路を逆にたどり、交差点では直進に近い枝を選ぶ。
+ let approach
+ function patrolRoute(){
+ if(!network)connect()
+ const start=snap(x,n,true),route=[{...start,d:0}]
+ let from=route[0],choices=start.road.ends.filter(b=>gap(start,b)>4.6||b.links.length>1),ux=-Math.sin(yaw),un=Math.cos(yaw)
+ const seen=new Set()
+ while(choices.length&&from.d<28){
+ const score=b=>((b.x-from.x)*ux+(b.n-from.n)*un)/(gap(b,from)||1)
+ const next=choices.slice().sort((a,b)=>score(b)-score(a))[0]
+ seen.add(next)
+ const length=gap(next,from)
+ if(length>.01){
+ ux=(next.x-from.x)/length
+ un=(next.n-from.n)/length
+ from={x:next.x,n:next.n,d:from.d+length}
+ route.push(from)
+ }
+ choices=next.links.filter(b=>!seen.has(b)&&gap(b,start)>.01&&
+ !(start.road.ends.includes(next)&&start.road.ends.includes(b)))
+ }
+ return route
+ }
+ function movePatrol(){
+ const end=approach[approach.length-1]
+ const d=Math.min(end.d,4.6+Math.min(23,Math.max(0,end.d-4.6))*Math.max(0,1-arrival/2)**2)
+ const i=approach.findIndex(p=>p.d>=d)
+ const b=approach[i],a=approach[i-1]||b,t=(d-a.d)/(b.d-a.d||1)
+ place(patrol,a.x+(b.x-a.x)*t,a.n+(b.n-a.n)*t,Math.atan2(b.x-a.x,a.n-b.n),1.4)
+ car.worldToLocal(patrol.position)
+ patrol.quaternion.premultiply(car.quaternion.clone().invert())
+ }
  const patrol=new T.Group()
  const randomButton=document.createElement('button'),fixedButton=document.createElement('button')
  randomButton.textContent='おまかせ'
@@ -2269,8 +2367,8 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  car.add(patrol)
  $('parking').hidden=true
  setHazard(false)
- patrol.rotation.y=Math.PI
- patrol.position.set(2.4,0,-24)
+ approach=patrolRoute()
+ movePatrol()
  if(patrol.children.length)return
  const white=0xffffff
  const part=(...args)=>box(...args,patrol)
@@ -2311,14 +2409,29 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  return Math.abs(right)<=halfW&&Math.abs(ahead)<=halfD
  })
  }
+ let lift=0
+ function walkSurface(X,N){
+ let best=Infinity,height=0
+ const base=ground(X,N)
+ for(const s of stairs){
+ const t=T.MathUtils.clamp((X-s.x)*s.ux+(N-s.n)*s.un,0,s.len)
+ const d=Math.hypot(X-s.x-t*s.ux,N-s.n-t*s.un)
+ const h=s.h+(s.H-s.h)*t/s.len-base
+ if(d<s.r-.15&&d<best&&Math.abs(h-lift)<.38){height=h;best=d}
+ }
+ return height
+ }
  function canWalk(X,N){
+ const h=walkSurface(X,N)
+ if(Math.abs(h-lift)>.38)return false
+ if(h>.38)return true
  const dx=X-x,dn=N-n
  return X>=west&&X<=east&&N>=south&&N<=north&&
  (Math.abs(dx*Math.cos(yaw)+dn*Math.sin(yaw))>1.15||
  Math.abs(dn*Math.cos(yaw)-dx*Math.sin(yaw))>2)&&
  !nearBuilding(X,N,.36)&&!streams.some(s=>distanceSquared(s,X,N)<(s.r+.36)**2)
  }
- const nearby=()=>Math.hypot(wx-x,wn-n)<=3.4
+ const nearby=()=>lift<.38&&Math.hypot(wx-x,wn-n)<=3.4
  board.onclick=()=>{
  if(walking?!nearby():!canExit())return
  resetControls()
@@ -2328,7 +2441,8 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  if(walking){
  wx=x+1.6*Math.cos(yaw)
  wn=n+1.6*Math.sin(yaw)
- heading=yaw
+ lift=0
+ heading=basis=yaw
  silence()
  }
  driver.visible=!walking
@@ -2345,23 +2459,23 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  const dn=walkY||Number(pressed('a'))-Number(pressed('b'))
  const strength=Math.hypot(dx,dn),oldX=wx,oldN=wn
  if(strength>.1){
- const target=(turn===null?yaw:basis)-Math.atan2(dx,dn)
+ const target=basis-Math.atan2(dx,dn)
  const delta=target-heading
  heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-12*dt))
  const step=dt*2.4*Math.min(1,strength)
  const X=wx-step*Math.sin(target),N=wn+step*Math.cos(target)
- if(canWalk(X,wn))wx=X
- if(canWalk(wx,N))wn=N
+ if(canWalk(X,wn)){wx=X;lift=walkSurface(wx,wn)}
+ if(canWalk(wx,N)){wn=N;lift=walkSurface(wx,wn)}
  }
  const bob=(wx!==oldX||wn!==oldN) ? .035*Math.sin(elapsed*10):0
- place(walker,wx,wn,heading,.35,.07+bob)
+ place(walker,wx,wn,heading,.35,lift+.07+bob)
  const ux=-Math.sin(heading),un=Math.cos(heading)
  let back=cam.aspect>1?3.3:3.7
  for(let d=.25;d<back;d+=.2){
  if(nearBuilding(wx-ux*d,wn-un*d,.2)){back=d-.1;break}
  }
  walker.visible=back>.8
- const eye=ground(wx,wn)+1.65
+ const eye=ground(wx,wn)+lift+1.65
  cam.position.set(wx-ux*back,eye,-wn+un*back)
  cam.lookAt(wx+ux*3,eye-.85,-wn-un*3)
  cam.fov=58
@@ -2415,11 +2529,7 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  if(streetMap.open||pauseScreen.open){requestAnimationFrame(frame);return}
  if(patrol.parent){
  arrival+=dt
- const d=1+23*Math.max(0,1-arrival/2)**2
- // パトカーは車の子なので、道路上の姿勢を車から見た座標に戻す。
- place(patrol,x+2.4*Math.cos(yaw)-d*Math.sin(yaw),n+2.4*Math.sin(yaw)+d*Math.cos(yaw),yaw+Math.PI,1.4)
- car.worldToLocal(patrol.position)
- patrol.quaternion.premultiply(car.quaternion.clone().invert())
+ movePatrol()
  if(arrival>=2.4){
  $('points').textContent=score+'点'
  $('msg').textContent=''
