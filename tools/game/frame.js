@@ -31,7 +31,7 @@
  picker.hidden=!!start||hazard||!!parkingMove||!!goal||!!patrol.parent
  for(const move of trams)move(start||parkingMove?dt:0)
 
- const off=!contains(roads,x,n)&&!contains(rails,x,n)
+ const off=!onPavement(x,n)
  const previous=nose
  const automatic=!!parkingMove
  if(automatic){
@@ -71,10 +71,11 @@
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
  const X=T.MathUtils.clamp(nextX,west,east)
  const N=T.MathUtils.clamp(nextN,south,north)
- const blocked=contains(malls,X,N)&&!contains(roads,X,N)
+ const wall=hitsWall(x,n,X,N,yaw+delta,borrowed)
+ const blocked=wall||contains(malls,X,N)&&!contains(roads,X,N)
  const edge=X!==nextX||N!==nextN
  if(!blocked){x=X;n=N;if(!edge)yaw+=delta}
- if(v!==0)boundaryMessage=blocked?"歩行者専用":edge?"街の端です":""
+ if(v!==0)boundaryMessage=wall?'建物の前で停止':blocked?"歩行者専用":edge?"街の端です":""
  if(blocked||edge){
  v=0
  }
@@ -117,7 +118,7 @@
 
  if(!patrol.parent)guide()
  $('speed').textContent=Math.round(Math.abs(v)*3.6)
- $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?'赤信号 −10':borrowed?(nearPort(x,n)&&v?'止まって返却':boundaryMessage):elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(!randomStart&&departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?'路肩で減速中':arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
+ $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?'赤信号 −10':borrowed?(nearPort(x,n)&&v?'止まって返却':boundaryMessage):elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(!randomStart&&departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?(leftShoulder(x,n,yaw)?'路肩で減速中':'車道外で減速中'):arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
  renderer.render(scene,cam)
  }
  await progress(95)

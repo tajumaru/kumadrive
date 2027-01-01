@@ -27,6 +27,7 @@ const ROOT = path.join(__dirname, '..')
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' }
 
 function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
   const base = path.join(os.homedir(), '.cache/puppeteer/chrome')
   for (const ver of fs.readdirSync(base)) {
     const p = path.join(base, ver, 'chrome-linux64/chrome')
@@ -75,7 +76,10 @@ function readPoints() {
 
 async function main() {
   const points = photos && readPoints()
-  const page = photos && photoPage()
+  const page = photos ? photoPage() : fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
+    .replace('restart()}</script>', () => fs.readFileSync(path.join(__dirname,'game_checks.js'),'utf8')+'\nrestart()}</script>')
+    // 地図の確認では WebGL の全画面描画を止める。
+    .replaceAll('requestAnimationFrame(frame)', 'void 0')
   const executable = findChrome()
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/favicon.ico')) { res.writeHead(204); return res.end() }
@@ -91,6 +95,7 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-chrome-'))
   const chrome = spawn(executable, [
     '--headless=new', '--no-sandbox', '--disable-gpu-sandbox',
+    '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-dev-shm-usage',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--remote-debugging-port=0', '--user-data-dir=' + profile,
     photos ? '--window-size=800,600' : '--window-size=1100,800', 'about:blank'
@@ -192,8 +197,8 @@ async function verify(chrome, port, points) {
   // スタートが押せるまで待つ。
   const ready = photos ? 'typeof window.__photo==="function"' : "document.getElementById('places')?.options.length>1"
   let booted = false
-  for (let i = 0; i < (photos ? 720 : 60) && !booted; i++) {
-    await sleep(photos ? 250 : 3000)
+  for (let i = 0; i < (photos ? 720 : 160) && !booted; i++) {
+    await sleep(photos ? 250 : 150)
     if (errors.length) break
     try { booted = await evaluate(`(${ready}) && document.getElementById('startGame')?.disabled===false`) } catch { /* 読み込み中 */ }
   }
@@ -218,13 +223,14 @@ async function verify(chrome, port, points) {
   }
 
   if (booted) {
+    results.push(...await evaluate("window.gameChecks()"))
     const has = await evaluate(`[...document.getElementById('places').options].some(o=>o.text===${JSON.stringify(label)})`)
     results.push(['行き先の一覧に「' + label + '」がある', !!has])
     if (has) {
       await evaluate(`(()=>{const d=document.getElementById('streetMap');if(!d.open)d.showModal();
         const s=document.getElementById('places');s.selectedIndex=[...s.options].findIndex(o=>o.text===${JSON.stringify(label)});
         window.__mapCheck={labels:[]};s.dispatchEvent(new Event('change'));return true})()`)
-      await sleep(3000)
+      await sleep(150)
       const drawn = await evaluate(`window.__mapCheck.labels.includes(${JSON.stringify(label)})`)
       results.push(['地図に「' + label + '」の文字が描かれる', !!drawn])
       // ルートが引けた証拠は、目的地の表示と、地図に青いルートの線が描かれること。

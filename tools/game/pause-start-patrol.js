@@ -21,7 +21,7 @@
 
  let boundaryMessage=""
  // 水道町の西行き。停止線の手前に車の先端を合わせる。
- const departure=stops.find(s=>s.x===0&&s.n===0&&s.ux<-.9)
+ const departure=stops[data.departure]
  const setback=10.7 // v36 と同じ出発位置
  let x,n,yaw,v,steer,start,last,brake,nose,arrival
  function front(){

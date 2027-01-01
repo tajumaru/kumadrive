@@ -1,6 +1,46 @@
  // 上通と下通。判定と歩行者には従来の中心線と幅を使う。
  const roundPost=new T.CylinderGeometry(.5,.5,1,16)
  const limestone=0xe3dfd1,bronze=0x465655
+ const busWheel=new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2)
+ // 鶴屋前の西行き。車輪と窓枠も静物と同じ一括描画に入れる。
+ for(let i=0;i<3;i++){
+ const e=-209+13*i,n=70-(e+209)*.332-2.1
+ const put=local([e,n,1.25],ground(e,n))
+ const stripe=[0x2279ae,0xc74138,0x296f93][i],glass=0x203642
+ put(0,1.72,0,2.44,2.62,10.65,0xf7f4e7)
+ put(0,2.77,0,2.49,.24,10.72,stripe)
+ put(0,3.13,1.1,1.85,.24,4.4,0xe7ebea)
+ put(0,.89,0,2.49,.45,10.72,stripe)
+ for(const k of [-1,1]){
+ put(0,2,k*5.34,2.26,1.18,.05,glass)
+ put(0,2.65,k*5.37,1.55,.29,.06,0x171e22)
+ put(0,2.65,k*5.41,.84,.08,.02,0xffb750)
+ put(0,.6,k*5.37,.45,.22,.04,0x165840)
+ put(k*.91,.92,5.38,.29,.22,.06,0xff321b)
+ put(k*.91,.92,-5.38,.42,.18,.06,0xfffac8)
+ for(let j=-4;j<=4;j++)put(k*1.23,2.05,j*1.15,.05,1.19,1.09,glass)
+ for(const z of [-3.22,3.22]){
+ const hub=arcadePoint([e,n,1.25],k*1.21,.5,z)
+ block(hub,1.25,.24,.99,.99,0x191c21,busWheel,ground(e,n))
+ put(k*1.35,.5,z,.04,.36,.36,0x9ea4a8)
+ }
+ }
+ for(const z of [-4.58,.57])put(-1.26,1.49,z,.05,2.3,1.08,glass)
+ }
+ // 通町筋の向かい側と水道町の東西両側。
+ for(const [e,n,a] of [[-206,90,1.25],[-196,86.7,1.25],[-210,63.4,1.25],
+ [55,5,1.12],[84.9,-8.1,1.12],[78.2,-33.4,-2.02]]){
+ const put=local([e,n,a],ground(e,n))
+ for(const z of [-2,2]){
+ put(0,1.55,z,.11,2.92,.11,0x464d54)
+ put(0,.35,z*.63,.36,.48,.12,0x464d54)
+ }
+ put(0,3,0,1.75,.16,5.2,0x617079)
+ put(0,.62,0,.5,.12,3.2,0x965b36)
+ put(0,1.75,2,.75,1.32,.12,0xf9f7ee)
+ put(0,2.35,2,.79,.35,.16,0x2479a9)
+ for(let j=0;j<5;j++)put(0,2-j*.15,2,.53,.032,.13,0x405568)
+ }
  function arcadePoint(frame,x,y,z){
  const [e,n,a]=frame
  return new T.Vector3(x,y,z).applyAxisAngle(vertical,a).add(new T.Vector3(e,0,-n))
@@ -58,12 +98,19 @@
  }
  scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),side:T.DoubleSide})))
  }
+ // 店舗・柱は横断する道路の幅だけ空ける。天井と梁は連続させる。
+ function opening(frame,x,z,pad){
+ const p=arcadePoint(frame,x,0,z)
+ return (streetCells.get(cell(p.x)+','+cell(-p.z))||[]).some(road=>
+ Math.abs(Math.cos(road.angle-frame[2]))<.82&&distanceSquared(road,p.x,-p.z)<(road.r+pad)**2)
+ }
  function shopfronts(frame,dir){
  const upper=dir<0,put=local(frame),edge=upper?5.5:5.8
  const colors=upper?[0x465553,0xb8a28a,0x645955,0x334957]:[0x8d3036,0xd79835,0x23656a,0x393e49]
  mallFloor(frame,dir)
  for(let i=0;i<8;i++)for(const side of [-1,1]){
  const z=dir*(i+.5)*5.5,x=side*edge
+ if(opening(frame,x,z,2.8))continue
  const trim=colors[(i+(side+1))%4]
  put(x,4.5,z,.2,9,5.5,limestone)
  put(x-side*.13,1.72,z,.12,3.35,5.2,0x344854)
@@ -106,21 +153,21 @@
  for(let k=0;k<=bays;k++)vault(frame,-step*k,.22,.09,true)
  for(const side of [-1,1]){
  put(side*5,8.95,-end/2,1.05,.46,end,limestone)
- put(side*5.68,4.4,-end/2,.32,8.8,end,0x566168)
  }
  }else{
  for(let i=-4;i<=4;i++)
  put(i*1.32,10.6-.15*i*i,-end/2,1.36,.38,end+1,0x96cdd9)
  for(const side of [-1,1]){
  put(side*5.6,7.9,-end/2,.8,.65,end,0xf6ead2)
- if(!s.setback)put(side*5.5,3,-end/2,.42,6,end,0x30465a)
  }
  }
  for(let k=0;k<bays;k++){
  const z=-step*k
  if(!s.setback||end+z>44)for(const side of [-1,1]){
  const x=side*(upper?5.32:5)
- put(x,4,z,.34,8,.34,0xfaf1de)
+ if(!opening(frame,x,z,.35))put(x,4,z,.34,8,.34,0xfaf1de)
+ if(opening(frame,x,z-step/2,step/2))continue
+ if(upper||!s.setback)put(side*(upper?5.68:5.5),upper?4.4:3,z-step/2,.36,upper?8.8:6,step,upper?0x566168:0x30465a)
  put(x,3.7,z-step/2,1.3,.55,step-.15,(upper?[0x706259,0xa49073,0x456365]:[0xb84b42,0xe9b45e,0x258980])[k%3])
  }
  if(!upper)for(let i=-4;i<=4;i++)put(i*1.32,10.4-.15*i*i,z,1.36,.4,.25,0xfaf6e5)
