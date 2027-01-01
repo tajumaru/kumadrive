@@ -426,7 +426,8 @@ async function game(data){
  // 建物の輪郭を道路と同じ32m区画に登録。車体の半対角と検査間隔分を確保。
  const lots=new Map()
  function nearBuilding(X,N,r=2.15){
- for(const ring of lots.get(cell(X)+','+cell(N))||[]){
+ for(const outline of lots.get(cell(X)+','+cell(N))||[]){
+ const ring=outline()
  let inside=false
  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
  const a=ring[j],b=ring[i],dx=b.x-a.x,dn=b.y-a.y
@@ -438,7 +439,7 @@ async function game(data){
  }
  return false
  }
- // 一般の建物は近くの街区だけ立体にする。輪郭は全域の駐車判定に残す。
+ // 一般の建物は近くの街区だけ立体にする。駐車判定は未準備の輪郭もその場で作れる。
  await progress(35)
  const districts=new Map()
  function updateDistricts(X,N){
@@ -472,24 +473,33 @@ async function game(data){
  let [h,...coords]=row
  // 駅舎の輪郭内に階段がある。入口を壁で塞がず、連絡橋と一緒に屋根を描く。
  if(coords[0]===1238.9&&coords[1]===-936.9){rand();rand();continue}
- const ring=[]
+ let ring
+ function outline(){
+ if(ring)return ring
+ ring=[]
  for(let i=0;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
+ if(T.ShapeUtils.isClockWise(ring))ring.reverse()
+ return ring
+ }
  // 下通などのアーケードは道路を覆う屋根。
  if(coords[0]!==-726.9||coords[1]!==-323.8){
- const xs=ring.map(p=>p.x),ns=ring.map(p=>p.y)
- for(let i=cell(Math.min(...xs)-3);i<=cell(Math.max(...xs)+3);i++)
- for(let j=cell(Math.min(...ns)-3);j<=cell(Math.max(...ns)+3);j++){
+ let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
+ for(let k=0;k<coords.length;k+=2){
+ left=Math.min(left,coords[k]);right=Math.max(right,coords[k])
+ low=Math.min(low,coords[k+1]);high=Math.max(high,coords[k+1])
+ }
+ for(let i=cell(left-3);i<=cell(right+3);i++)
+ for(let j=cell(low-3);j<=cell(high+3);j++){
  const key=i+','+j
  if(!lots.has(key))lots.set(key,[])
- lots.get(key).push(ring)
+ lots.get(key).push(outline)
  }
  }
- if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
  let bottom
  function prepare(){
- const levels=ring.map(p=>ground(p.x,p.y))
+ const levels=outline().map(p=>ground(p.x,p.y))
  foundation=Math.max(...levels)
  bottom=Math.min(...levels)-foundation-.6
  }
@@ -696,11 +706,31 @@ async function game(data){
  }else{
  const x=Math.floor(coords[0]/200)*200+100,n=Math.floor(coords[1]/200)*200+100
  const key=gridKey(x,n)
- if(!districts.has(key))districts.set(key,{x,n,buildings:[]})
+ if(!districts.has(key))districts.set(key,{x,n,buildings:[],outlines:[]})
+ districts.get(key).outlines.push(outline)
  districts.get(key).buildings.push(()=>{prepare();ordinary();roof()})
  continue
  }
  roof()
+ }
+ // 出発地点は restart で決まる。遠方の輪郭だけを短い空き時間に回す。
+ function finishDistricts(X,N){
+ const distance=d=>Math.hypot(d.x-X,d.n-N)
+ const queue=[...districts.values()].sort((a,b)=>distance(b)-distance(a))
+ function next(){
+ const end=performance.now()+3
+ do{
+ const d=queue.pop()
+ for(const outline of d.outlines)outline()
+ d.outlines.length=0
+ }while(queue.length&&performance.now()<end)
+ if(queue.length)schedule()
+ }
+ function schedule(){
+ if(window.requestIdleCallback)requestIdleCallback(next,{timeout:250})
+ else setTimeout(next,32)
+ }
+ if(queue.length)schedule()
  }
  function drawFaces(fog){
  const geometry=new T.BufferGeometry()
@@ -794,7 +824,7 @@ async function game(data){
  const stops=signals.map(([x,n,a,w],i)=>{
  const put=local([x,n,a],ground(x,n)),r=w/2
  const ux=-Math.sin(a),un=Math.cos(a)
- const stop={x,n,ux,un,r,a,phase:-1}
+ const stop={x,n,ux,un,r,a,i,phase:-1}
  function reserve(z,h){
  paint.push({...stop,x:x-ux*(z+h),n:n-un*(z+h),len:2*h})
  }
@@ -856,6 +886,40 @@ async function game(data){
  const offset=(Math.round(x/50)*5+Math.round(n/50)*3+(Math.abs(ux)<.7?10:0)+210-4)%21
  return {...stop,offset}
  })
+ // 画面の隅まで入る距離に、カメラの後退分・灯器と停止線のずれを足す。
+ const signalCells=new Map()
+ let reach=0
+ for(const s of stops){
+ const key=gridKey(Math.floor(s.x/200),Math.floor(s.n/200))
+ if(!signalCells.has(key))signalCells.set(key,[])
+ signalCells.get(key).push(s)
+ const e=s.pose.elements
+ reach=Math.max(reach,Math.hypot(e[12]-s.x,e[14]+s.n),s.line+s.r)
+ }
+ const hidden=new T.Matrix4().makeScale(0,0,0)
+ function hideSignal(s){
+ housings.setMatrixAt(s.i,hidden)
+ for(let j=0;j<3;j++)bulbs.setMatrixAt(s.i*3+j,hidden)
+ housings.instanceMatrix.needsUpdate=bulbs.instanceMatrix.needsUpdate=true
+ s.size=-1
+ }
+ for(const s of stops)hideSignal(s)
+ let active=[],lastCell,lastRadius
+ function nearbySignals(X,N){
+ const i=Math.floor(X/200),j=Math.floor(N/200),key=gridKey(i,j)
+ // 最大画角69度の半角の正接を切り上げ、後退・移動・灯器の幅に16mを確保。
+ const radius=Math.ceil((cam.far*Math.hypot(1,.7,.7*cam.aspect)+reach+16)/200)
+ if(key===lastCell&&radius===lastRadius)return
+ lastCell=key;lastRadius=radius
+ const next=[]
+ for(let a=i-radius;a<=i+radius;a++)for(let b=j-radius;b<=j+radius;b++){
+ const group=signalCells.get(gridKey(a,b))
+ if(group)next.push(...group)
+ }
+ const keep=new Set(next)
+ for(const s of active)if(!keep.has(s))hideSignal(s)
+ active=next
+ }
  const paintCells=indexStreets(paint)
  for(const s of roads){
  if(s.r<3)continue
@@ -896,15 +960,22 @@ async function game(data){
  for(const mesh of [parts,heads,wheels]){mesh.frustumCulled=false;scene.add(mesh)}
  let blocks,rings,painted=false
  function person(i,X,N,y,angle,moving,kind){
- const p=people[i].set(X,y,-N)
+ const p=people[i]
  // 歩行者の中心が車体の内側に入ったときだけ止める。
- people[i]=p
+ const old=poses[i]
+ const unchanged=painted&&!moving&&!old.moving&&p.x===X&&p.z===-N&&old.angle===angle
+ p.set(X,y,-N)
  if(v!==0&&!parkingMove){
  const dx=p.x-x,dz=p.z+n
  if(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.65 &&
     Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.6)arrest()
  }
  p.y+=ground(p.x,-p.z)
+ if(unchanged){
+ blocks+=old.blocks;rings+=old.rings
+ return
+ }
+ const firstBlock=blocks,firstWheel=rings
  const bike=kind==='bike'||kind==='delivery',cart=kind==='cart'
  const sin=Math.sin(angle),cos=Math.cos(angle)
  // 正面はローカルの -Z。色と部品の順番は最初に決めて共有する。
@@ -956,8 +1027,20 @@ async function game(data){
  box(shirt,.31,1,0,.12,.63,.15)
  }
  }
+ old.angle=angle;old.moving=moving
+ old.blocks=blocks-firstBlock;old.rings=rings-firstWheel
+ mark(heads,i,1)
+ mark(parts,firstBlock,blocks-firstBlock)
+ mark(wheels,firstWheel,rings-firstWheel)
  }
-
+ const poses=Array.from({length:count},()=>({}))
+ // 同じ部品の隣り合う変更は一度に転送する。初回は全員を描く。
+ function mark(mesh,index,count){
+ if(!painted||!count)return
+ const attr=mesh.instanceMatrix,last=attr.updateRanges.at(-1)
+ if(last&&last.start+last.count===index*16)last.count+=count*16
+ else attr.addUpdateRange(index*16,count*16)
+ }
  function updatePeople(){
  let i=0
  blocks=rings=0
@@ -981,28 +1064,29 @@ async function game(data){
  person(i++,s.x+s.ux*s.crossing+s.un*side,s.n+s.un*s.crossing-s.ux*side,
  0,s.a-Math.PI/2+s.reverse*Math.PI,s.progress>0&&s.progress<1,s===cartCrossing?'cart':undefined)
  }
- painted=true
  parts.count=blocks;wheels.count=rings
- heads.instanceMatrix.needsUpdate=parts.instanceMatrix.needsUpdate=wheels.instanceMatrix.needsUpdate=true
+ for(const mesh of [heads,parts,wheels])
+ if(!painted||mesh.instanceMatrix.updateRanges.length)mesh.instanceMatrix.needsUpdate=true
+ painted=true
  }
  let elapsed,notice,score
+ function forward(stop,p){
+ return (p.x-stop.x)*stop.ux+(p.n-stop.n)*stop.un+stop.line
+ }
  function updateSignals(dt,previous){
  elapsed+=dt
  const angle=walking?heading:yaw,fx=-Math.sin(angle),fn=Math.cos(angle)
- stops.forEach((stop,i)=>{
+ nearbySignals(walking?wx:x,walking?wn:n)
+ for(const stop of active){
+ const i=stop.i
  const t=(elapsed+stop.offset)%21
  const phase=t<10?0:t<13?1:2
- // 赤の間に渡り切り、次の周期は反対岸から渡る。
- stop.reverse=Math.floor((elapsed+stop.offset)/21)%2
- const margin=stop===cartCrossing ? .1:.5
- stop.progress=phase===2?T.MathUtils.clamp((t-13-margin)/(8-2*margin),0,1):0
  if(stop.phase!==phase){
  stop.phase=phase
  for(let j=0;j<3;j++)bulbs.setColorAt(i*3+j,j===phase?lit[j]:dark)
  bulbs.instanceColor.needsUpdate=true
  }
 
- const forward=(p)=> (p.x-stop.x)*stop.ux+(p.n-stop.n)*stop.un+stop.line
  const side=(nose.x-stop.x)*stop.un-(nose.n-stop.n)*stop.ux
  // 従来の減点境界から正面に向けて滑らかに拡大。筐体と灯火は一緒に消す。
  const dot=fx*stop.ux+fn*stop.un
@@ -1015,11 +1099,19 @@ async function game(data){
  for(let j=0;j<3;j++)bulbs.setMatrixAt(i*3+j,pose.clone().multiply(new T.Matrix4().makeTranslation((j-1)*.68,0,.09)))
  housings.instanceMatrix.needsUpdate=bulbs.instanceMatrix.needsUpdate=true
  }
- if(v>0&&aligned&&phase===2&&forward(previous)<=0&&forward(nose)>0&&Math.abs(side)<=stop.r){
+ if(v>0&&aligned&&phase===2&&forward(stop,previous)<=0&&forward(stop,nose)>0&&Math.abs(side)<=stop.r){
  score-=10;notice=elapsed+1.6
  $('score').textContent=score+'点'
  }
- })
+ }
+ // 遠くの横断者も従来と同じ時刻・位置に保つ。
+ for(const stop of crossings){
+ const t=(elapsed+stop.offset)%21
+ // 赤の間に渡り切り、次の周期は反対岸から渡る。
+ stop.reverse=Math.floor((elapsed+stop.offset)/21)%2
+ const margin=stop===cartCrossing ? .1:.5
+ stop.progress=t>=13?T.MathUtils.clamp((t-13-margin)/(8-2*margin),0,1):0
+ }
  }
  // 両商店街の中心線に沿って採光屋根と左右の店先を並べる。
  for(const s of malls){
@@ -1909,7 +2001,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  const approaching=tramBodies.some(b=>Math.hypot(b.x-X,b.n-N)<55&&
  (X-b.x)*b.ux+(N-b.n)*b.un>-11)
  // 横断先の赤信号や人で線路上に取り残されないようにする。
- const blocked=stops.some(s=>{
+ const blocked=active.some(s=>{
  const d=(s.x-X)*s.ux+(s.n-N)*s.un-s.line
  return d>1.7&&d<14&&ux*s.ux+un*s.un>.65&&
  Math.abs((X-s.x)*s.un-(N-s.n)*s.ux)<=s.r&&(elapsed+s.offset)%21>9
@@ -1923,7 +2015,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  }
  }
  // 次の位置を確定する前に、同じ時刻の灯色と歩行者を確認。
- for(const s of stops){
+ for(const s of active){
  if(s.phase!==2||ux*s.ux+un*s.un<=.65)continue
  const dx=X+1.7*ux-s.x,dn=N+1.7*un-s.n
  const before=(nose.x-s.x)*s.ux+(nose.n-s.n)*s.un+s.line
@@ -2421,6 +2513,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  if(loading.isConnected){
  $('percent').textContent='街を読み込み中　100%'
  $('startGame').disabled=false
+ finishDistricts(x,n)
  $('startGame').onclick=()=>{
  prepareVoice()
  loading.close()

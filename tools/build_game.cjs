@@ -33,11 +33,66 @@ async function build() {
     return `THREE.gunzipSync(Uint8Array.from(atob('${packed}'), c=>c.charCodeAt(0)))`
   }
   const embedded = unpack(fs.readFileSync(model)) + '.buffer'
-  // 既存の差分座標と復元処理はそのままに、単一版では JSON 部分だけ圧縮。
-  const city = fs.readFileSync('city.js', 'utf8').replace(/^const city = (.*);/m, (_, json) => {
-    JSON.parse(json)
-    return `const city = JSON.parse(new TextDecoder().decode(${unpack(json)}));`
+  // 行長、幅・高さ、始点、残りの差分を種類別に格納。先頭座標は前の行との差、0 は null（負のゼロ）専用。
+  function pack(rows) {
+    const bytes = [], previous = [0, 0]
+    function write(n) {
+      while (n >= 128) { bytes.push((n & 127) | 128); n >>>= 7 }
+      bytes.push(n)
+    }
+    write(rows.length)
+    for (const row of rows) write(row.length)
+    for (const start of [0, 1, 3]) for (const row of rows) {
+      const end = start === 0 ? 1 : start === 1 ? 3 : row.length
+      for (let i = start; i < end; i++) {
+        const value = row[i]
+        if (value === null) { write(0); continue }
+        const delta = value - (previous[i-1] ?? 0)
+        if (start === 1) previous[i-1] = value
+        write(delta < 0 ? -2 * delta : 2 * delta + 1)
+      }
+    }
+    return Buffer.from(bytes)
+  }
+  function rowsFrom(bytes) {
+    const rows = [], previous = [0, 0]
+    let pos = 0
+    function read() {
+      let n = 0, shift = 0, byte
+      do {
+        byte = bytes[pos++]
+        n |= (byte & 127) << shift
+        shift += 7
+      } while (byte & 128)
+      return n
+    }
+    const count = read()
+    for (let i = 0; i < count; i++) rows.push(new Array(read()))
+    for (const start of [0, 1, 3]) for (const row of rows) {
+      const end = start === 0 ? 1 : start === 1 ? 3 : row.length
+      for (let i = start; i < end; i++) {
+        const n = read()
+        if (!n) { row[i] = null; continue }
+        row[i] = (n & 1 ? (n-1)/2 : -n/2) + (previous[i-1] ?? 0)
+        if (start === 1) previous[i-1] = row[i]
+      }
+    }
+    return rows
+  }
+  const original = fs.readFileSync('city.js', 'utf8')
+  const city = original.replace(/^const city = (.*);/m, (_, json) => {
+    const { roads, buildings, ...rest } = JSON.parse(json)
+    return `const city = JSON.parse(new TextDecoder().decode(${unpack(JSON.stringify(rest))}));
+      ${rowsFrom}
+      city.roads=rowsFrom(${unpack(pack(roads))});
+      city.buildings=rowsFrom(${unpack(pack(buildings))});`
   })
+  // ゲームと同じ展開コードを実行し、負のゼロも含めて照合する。
+  function expand(script) {
+    return Function('THREE', script + '\nreturn city')(require('fflate'))
+  }
+  require('node:assert/strict').deepStrictEqual(expand(city), expand(original))
+  console.log('街データの展開結果が全項目一致しました')
   // 単一版だけ変数名を短縮し、標高も街と同じ方法で格納して絵の分を抑える。
   const compact = await minify(source, { compress: false, format: { quote_style: 3 } })
   const terrain = fs.readFileSync('terrain.js', 'utf8').replace(/const terrain = (.*)/, (_, json) => {
