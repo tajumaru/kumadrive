@@ -349,7 +349,7 @@ function game(data){
  ctx.textBaseline='middle';ctx.textAlign='center'
  ctx.font='bold 142px sans-serif'
  ctx.translate(512,100)
- ctx.scale(958/ctx.measureText(label).width,1)
+ ctx.scale((label==='P'?570:958)/ctx.measureText(label).width,1)
  ctx.fillText(label,0,0)
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
  panel.rotation.y=a
@@ -1085,6 +1085,21 @@ function game(data){
  scene.add(new T.Mesh(g,material))
  batch.points.length=batch.colors.length=0
  }
+ // 水道町、サクラマチ南、熊本城方面（電車通り沿い）。各枠の奥が前方。
+ const bays=[[-24.55,-6.76,1.255],[-838.21,-304.25,-.21],[-548.82,135.75,.863]]
+ const halfW=2.5,halfD=3
+ for(const bay of bays){
+ const [e,b,a]=bay,put=local(bay)
+ put(0,.03,0,7,.04,7.5,0x535f6c)
+ for(const k of [-1,1]){
+ put(k*halfW,.07,0,.16,.02,6.16,0xffffff)
+ put(0,.07,k*halfD,5,.02,.16,0xffffff)
+ }
+ const X=e-3.4*Math.sin(a)-2.65*Math.cos(a),N=b+3.4*Math.cos(a)-2.65*Math.sin(a)
+ const base=ground(X,N)
+ put(-2.65,1.35,-3.4,.13,2.7,.13,0x566171)
+ for(const angle of [a,a+Math.PI])namePanel('P',X,N,angle,base,2.85,1.45,1.65,true)
+ }
  drawSurface(land,new T.MeshLambertMaterial({vertexColors:true,clippingPlanes:edges}))
  const roadMaterial=new T.MeshLambertMaterial({vertexColors:true,map:grain,clippingPlanes:edges})
  // 道の向きや長さによらず、交差点でも同じ位置に同じ粒を描く。
@@ -1223,6 +1238,7 @@ for(const type of ['smart','bear'])$(type+'Car').onclick=()=>{
  try{localStorage.setItem('gyanCar',type)}catch{}
 }
 // のるくま（正本：顔はクリーム色）
+const driverStart=car.children.length
 const BLUE=0x57a8e8,CREAM=0xfff3dd
 sph(0,.72,.42,.3,BLUE,1,1.05,1);sph(0,.7,.2,.21,0xffffff,1,1.1,.5)
 sph(0,1.08,.38,.3,BLUE);sph(-.19,1.33,.38,.1,BLUE);sph(.19,1.33,.38,.1,BLUE)
@@ -1232,6 +1248,18 @@ sph(0,1.045,-.005,.04,0xe23b2e,1,.82,.5)
 sph(-.15,1,.0,.04,0xf6b8c8,1,1,.4);sph(.15,1,.0,.04,0xf6b8c8,1,1,.4)
 {const band=new T.Mesh(new T.TorusGeometry(.31,.03,10,24,Math.PI),new T.MeshLambertMaterial({color:0xc9d4e2}));band.position.set(0,1.13,.38);car.add(band)}
 for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*.365,1.02,.38,.038,0x9fd4ff,1,1,.45);cylm(k*.25,.8,.1,.07,.36,BLUE,.95,k*.3)}
+const driver=new T.Group()
+driver.add(...car.children.slice(driverStart))
+car.add(driver)
+const walker=new T.Group(),body=driver.clone()
+body.position.z=-.38
+walker.add(body)
+for(const k of [-1,1]){
+ const foot=sph(k*.14,.29,0,.14,BLUE,1,1.85,1.25)
+ walker.add(foot)
+}
+walker.visible=false
+scene.add(walker)
 {const wheel=new T.Mesh(new T.TorusGeometry(.16,.03,10,24),new T.MeshLambertMaterial({color:0x22262b}));wheel.position.set(0,.88,-.08);wheel.rotation.x=1.05;car.add(wheel)}
  const held=new Set(),pressed=k=>held.has(k)
  const drive=$('drive'),lever=$('lever')
@@ -1267,13 +1295,20 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  return clear
  }
+ let walking=false,wx,wn,heading,basis,walkX=0,walkY=0
  let turn=null,tilt=0,power=0,leverX=0,leverY=0
  const clearStick=bindStick(stick,(x,y)=>{
+ if(walking){
+ if(turn===null)basis=heading
+ walkX=x
+ walkY=-y
+ }
  const input=T.MathUtils.clamp(x,-1,1)
  turn=input*(.8+.2*Math.abs(input))
  showStick(knob,x,y)
  },()=>{
  turn=null
+ walkX=walkY=0
  knob.style.transform=''
  })
  const clearDrive=bindStick(drive,(x,y)=>{
@@ -1324,7 +1359,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  function updateParking(){
  $('uturn').disabled=hazard||!!parkingMove
  $('hazard').disabled=!!parkingMove?.uturn
- const disabled=!hazard||!!parkingMove||v!==0||!!patrol.parent
+ const disabled=!walking&&(!hazard||!!parkingMove||v!==0||!!patrol.parent)
  if(openMap.disabled!==disabled)openMap.disabled=disabled
  const lit=(elapsed-flashStart)%.8<.4
  for(const lamp of indicators){
@@ -1690,7 +1725,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  setHazard(true)
  }
  openMap.onclick=()=>{
- if(!hazard||!!parkingMove||v!==0||patrol.parent)return
+ if(!walking&&(!hazard||parkingMove||v!==0||patrol.parent))return
  resetControls()
  steer=0
  if(goal)route()
@@ -1897,8 +1932,18 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  ctx.strokeText(label,tx,ty)
  ctx.fillText(label,tx,ty)
  }
- ctx.translate(X(x),Y(n))
- ctx.rotate(-yaw)
+ ctx.fillStyle='#0754ad'
+ for(const [e,b] of bays){
+ ctx.strokeText('P',X(e),Y(b))
+ ctx.fillText('P',X(e),Y(b))
+ }
+ if(walking){
+ ctx.strokeText('車',X(x),Y(n)-13)
+ ctx.fillText('車',X(x),Y(n)-13)
+ ctx.fillRect(X(x)-3,Y(n)-3,6,6)
+ }
+ ctx.translate(X(walking?wx:x),Y(walking?wn:n))
+ ctx.rotate(walking?-heading:-yaw)
  ctx.beginPath()
  ctx.moveTo(0,-11)
  ctx.lineTo(8,9)
@@ -2004,6 +2049,74 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  return ''
  }
+ const board=$('board')
+ function canExit(){
+ if(v!==0||parkingMove||patrol.parent)return false
+ return bays.some(([e,b,a])=>{
+ const c=Math.abs(Math.cos(yaw-a)),s=Math.abs(Math.sin(yaw-a))
+ const right=(x-e)*Math.cos(a)+(n-b)*Math.sin(a)
+ const ahead=(b-n)*Math.cos(a)+(x-e)*Math.sin(a)
+ return Math.abs(right)+.85*c+1.7*s<=halfW&&Math.abs(ahead)+1.7*c+.85*s<=halfD
+ })
+ }
+ function canWalk(X,N){
+ const dx=X-x,dn=N-n
+ return X>=west&&X<=east&&N>=south&&N<=north&&
+ (Math.abs(dx*Math.cos(yaw)+dn*Math.sin(yaw))>1.15||
+ Math.abs(dn*Math.cos(yaw)-dx*Math.sin(yaw))>2)&&
+ !nearBuilding(X,N,.36)&&!streams.some(s=>distanceSquared(s,X,N)<(s.r+.36)**2)
+ }
+ const nearby=()=>Math.hypot(wx-x,wn-n)<=3.4
+ board.onclick=()=>{
+ if(walking?!nearby():!canExit())return
+ resetControls()
+ steer=0
+ walking=!walking
+ if(walking){
+ wx=x+1.6*Math.cos(yaw)
+ wn=n+1.6*Math.sin(yaw)
+ heading=yaw
+ silence()
+ }
+ driver.visible=!walking
+ walker.visible=walking
+ document.body.classList.toggle('walking',walking)
+ board.textContent=walking?'乗る':'降りる'
+ stick.setAttribute('aria-label',walking?'歩く向きと速さ':'左右に動かしてハンドル操作')
+ streetMap.querySelector('button').textContent=walking?'歩行に戻る':'運転に戻る'
+ updateParking()
+ }
+ function walk(dt){
+ // 倒し始めの視点を基準にする。カメラが回っても進路がぶれない。
+ const dx=walkX||Number(pressed('r'))-Number(pressed('l'))
+ const dn=walkY||Number(pressed('a'))-Number(pressed('b'))
+ const strength=Math.hypot(dx,dn),oldX=wx,oldN=wn
+ if(strength>.1){
+ const target=(turn===null?yaw:basis)-Math.atan2(dx,dn)
+ const delta=target-heading
+ heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-12*dt))
+ const step=dt*2.4*Math.min(1,strength)
+ const X=wx-step*Math.sin(target),N=wn+step*Math.cos(target)
+ if(canWalk(X,wn))wx=X
+ if(canWalk(wx,N))wn=N
+ }
+ const bob=(wx!==oldX||wn!==oldN) ? .035*Math.sin(elapsed*10):0
+ place(walker,wx,wn,heading,.35,.07+bob)
+ const ux=-Math.sin(heading),un=Math.cos(heading)
+ let back=cam.aspect>1?3.3:3.7
+ for(let d=.25;d<back;d+=.2){
+ if(nearBuilding(wx-ux*d,wn-un*d,.2)){back=d-.1;break}
+ }
+ walker.visible=back>.8
+ const eye=ground(wx,wn)+1.65
+ cam.position.set(wx-ux*back,eye,-wn+un*back)
+ cam.lookAt(wx+ux*3,eye-.85,-wn-un*3)
+ cam.fov=58
+ cam.updateProjectionMatrix()
+ board.hidden=!nearby()
+ $('msg').textContent=''
+ $('title').textContent='歩行中'
+ }
  function frame(now){
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
  if(streetMap.open||pauseScreen.open){requestAnimationFrame(frame);return}
@@ -2023,6 +2136,15 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  return
  }
  requestAnimationFrame(frame)
+ if(walking){
+ for(const move of trams)move(dt)
+ updateSignals(dt,nose)
+ updatePeople()
+ updateParking()
+ walk(dt)
+ renderer.render(scene,cam)
+ return
+ }
  if(hazard&&power>0)leaveShoulder()
  if(!start&&power>0)start=now
  picker.hidden=!!start||hazard||!!parkingMove||!!goal||!!patrol.parent
@@ -2072,6 +2194,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  updatePeople()
  }
  if(!patrol.parent&&tramBodies.some(touchesTram))arrest('市電')
+ board.hidden=!canExit()
  place(car,x,n,yaw,1.4)
  updateParking()
  lamps.forEach(l=>l.material.emissive.set(power<0?0xff3030:0x990000))
