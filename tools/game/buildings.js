@@ -76,49 +76,55 @@
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  return ring
  }
- // 市役所駐車場。庁舎側の辺に沿って、地上階だけ車と人が入れるようにする。
+ // 市役所駐車場。電車通りと脇道の角を原点に、脇道から入る。
  if(style==='garage'){
  prepare()
- const upper=ring
  const [x,n,X,N]=coords,a=Math.atan2(n-N,x-X)
- const e=(x+X)/2,b=(n+N)/2
- const put=local([e,b,a],foundation)
+ const put=local([x,n,a],foundation)
  function point(u,d){
- return new T.Vector2(e+u*Math.cos(a)+d*Math.sin(a),b+u*Math.sin(a)-d*Math.cos(a))
+ return new T.Vector2(x+u*Math.cos(a)+d*Math.sin(a),n+u*Math.sin(a)-d*Math.cos(a))
  }
- ring=[point(9,0),point(9,12),point(-9,12),point(-9,0)]
+ // 建物の角を全階で後退させる。奥の壁は元の側面につなぐ。
+ ring=[point(-10,0)]
  for(let i=2;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
- ring.push(new T.Vector2(x,n))
+ ring.push(point(.4,10),point(-10,10))
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
- band(5,0x596775)
- put(0,1,11.97,18,.24,.05,0xffb933)
- const lower=ring
- ring=upper
- put(0,5,6,18,.3,12,0xbec3c5)
- for(let i=0;i<6;i++){
- const y=5+i*(h-5)/6
- band(y+1.6,0xdeddd5)
- band(y+2,0x899598)
- band(y+4,0x263843)
+ for(let y=0;y<h;y+=4.5){
+ band(y+2,0x604d50)
+ band(y+4,0x394f60)
+ band(y+4.5,0x493c40)
  }
- band(h,0xdeddd5)
  roof()
- ring=lower
- for(const u of [-11,-5.5,0,5.5,11])put(u,(5+h)/2,0,.55,h-5,.45,0xe5e3da)
- namePanel('P　市役所駐車場',e,b,a+Math.PI,foundation,6,15,2.1,true)
- for(const u of [-5,0,5]){
- const p=point(u,6)
- garageBays.push([p.x,p.y,a])
- const sign=point(u,11.75)
- namePanel('P  '+(2-u/5),sign.x,sign.y,a+Math.PI,foundation,2,2.6,1.2,true)
- put(u,4.76,6,3,.1,.4,0xfffce2)
+ put(-5,.02,5,10,.04,10,0x65676b)
+ const bay=point(-5,6)
+ garageBays.push([bay.x,bay.y,a+Math.PI/2])
+ for(const k of [-1,1]){
+ put(-5,.08,6+k*2.5,6,.02,.14,0xffffff)
+ put(-5+k*3,.08,6,.14,.02,5,0xffffff)
  }
- put(0,.02,5.9,18,.04,11.8,0x535f6c)
- for(const u of [-7.5,-2.5,2.5,7.5])put(u,.10,6,.16,.02,6.16,0xffffff)
- for(const d of [3,9])put(0,.10,d,15,.02,.16,0xffffff)
+ // 石積みの上に低い生け垣。角で脇道側に折り返す。
+ function hedge(u,d,length,side){
+ for(let i=0;i<length;i++){
+ const e=u+(side?0:i),b=d+(side?i:0)
+ for(let j=0;j<3;j++)
+ put(e,.13+j*.26,b,side?1.15:.98,.25,side?.98:1.15,[0x77736b,0x625f59,0x88847b][(i+j*2)%3])
+ put(e,1.03,b,1.16,.56,1.16,i%3?0x426332:0x53773a)
+ put(e,1.29,b,1.35,.55+.1*(i%3),1.15,i%2?0x466f36:0x53773a,leaf)
+ }
+ }
+ hedge(-9.5,.8,10,false)
+ hedge(-.5,1.8,2,true)
+ const sign=point(-.5,2)
+ put(-.5,1.55,2,.11,3.1,.11,0x92979a)
+ for(const angle of [a+Math.PI/2+.55,a-Math.PI/2+.55])
+ namePanel('P',sign.x,sign.y,angle,foundation,3.1,1.2,1.35,true)
+ // 石垣も車と歩行者の判定に含める。
+ const wall=[point(-10,0),point(0,0),point(0,3.3),point(-1.1,3.3),point(-1.1,1.4),point(-10,1.4)]
+ registerLot(()=>wall)
  }
  // 下通などのアーケードは道路を覆う屋根。
- if(style!=='roof'){
+ if(style!=='roof')registerLot(outline)
+ function registerLot(shape){
  let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
  for(let k=0;k<coords.length;k+=2){
  left=Math.min(left,coords[k]);right=Math.max(right,coords[k])
@@ -128,7 +134,7 @@
  for(let j=cell(low-3);j<=cell(high+3);j++){
  const key=i+','+j
  if(!lots.has(key))lots.set(key,[])
- lots.get(key).push(outline)
+ lots.get(key).push(shape)
  }
  }
  if(style==='garage')continue
