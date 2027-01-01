@@ -1851,8 +1851,20 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  ctx.fill()
  }
  addEventListener('resize',()=>{if(streetMap.open)drawMap()})
+ const pauseScreen=$('pauseScreen')
+ $('pause').onclick=()=>{
+ resetControls()
+ pauseScreen.showModal()
+ try{window.speechSynthesis?.pause()}catch{}
+ }
+ pauseScreen.oncancel=e=>e.preventDefault()
+ $('resume').onclick=()=>{
+ last=performance.now()
+ pauseScreen.close()
+ try{window.speechSynthesis?.resume()}catch{}
+ }
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
- onkeydown=e=>{if(!parkingMove&&!streetMap.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
+ onkeydown=e=>{if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
  onblur=resetControls
  oncontextmenu=()=>false
@@ -1934,7 +1946,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  }
  function frame(now){
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
- if(streetMap.open){requestAnimationFrame(frame);return}
+ if(streetMap.open||pauseScreen.open){requestAnimationFrame(frame);return}
  if(patrol.parent){
  arrival+=dt
  const d=1+23*Math.max(0,1-arrival/2)**2
