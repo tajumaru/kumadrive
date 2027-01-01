@@ -19,8 +19,13 @@ import glob, math, re
 from city_data import read_city, write_city
 from shapely.geometry import box, Polygon, LineString, Point
 
-old = box(-2398.8, -909.1, 367.8, 1203)
-extent = [-2398.8, -3355.4, 4947.6, 1203]
+import json
+from pathlib import Path
+
+# 範囲と今ある件数は tools/area_state.json が正。直書きしない。
+state = json.loads((Path(__file__).parent / "area_state.json").read_text(encoding="utf8"))
+old = box(*state["old_extent"])
+extent = state["extent"]
 bounds = box(*extent).difference(old)
 roads = []
 road_names = {}
@@ -126,7 +131,7 @@ if not B:
         B.append((p, float(h)))
 # v57 の道路番号・建物の順番・色を固定して外側だけ追加。
 base = read_city()
-for key, count in dict(roads=1294, signals=205, buildings=1881, route3=4).items():
+for key, count in state["counts"].items():
     base[key] = base[key][:count]
 base["bounds"] = extent
 offset = len(base["roads"])
