@@ -13,6 +13,7 @@
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{
  if(loading.isConnected)return
+ if(e.code==="KeyC"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!borrowed&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)toggleView()
  if((e.code==='KeyH'||e.key?.toLowerCase()==='h')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)$('hazard').click()
  if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){if(walking&&!held.size)basis=heading;held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
