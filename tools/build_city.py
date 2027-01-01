@@ -1,4 +1,4 @@
-"""指定範囲の OSM XML と熊本市の CityGML から city.js を作る。"""
+"""指定範囲の OSM XML と熊本市の CityGML から city.json を作る。"""
 
 import sys
 import xml.etree.ElementTree as ET
