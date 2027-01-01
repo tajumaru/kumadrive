@@ -180,12 +180,18 @@
  const d=begin+length/2
  const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
  const target=population.fixed.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
- const area=areas.find(a=>a.left&&Math.hypot(x-a.x,n-a.n)<a.radius)
  if(side===1&&target)
  walks.push({kind:target[2]==='normal'?undefined:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
- else if(area&&s.r>=3&&!nearBuilding(x,n,.4)){
+ else if(s.r>=3){
+ // 中心の前後にも配置し、折り返し位置を端から2m以上離す。
+ const stepAlong=Math.min(12,length/4)
+ for(const offset of [0,-stepAlong,stepAlong]){
+ const X=x+s.ux*offset,N=n+s.un*offset
+ const area=areas.find(a=>a.left&&Math.hypot(X-a.x,N-a.n)<a.radius)
+ if(!area||nearBuilding(X,N,.4))continue
  area.left--
- walks.push({kind:drawKind(area.mix),x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2)})
+ walks.push({kind:drawKind(area.mix),x:X,n:N,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2-Math.abs(offset))})
+ }
  }
  }
  if(length>.2){
