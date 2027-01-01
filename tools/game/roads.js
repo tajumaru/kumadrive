@@ -179,9 +179,19 @@
  if(length>12){
  const d=begin+length/2
  const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
+ // 地区・固定配置の照合は従来の0.8m地点。歩く列は縁石と建物側の端の間に分散する。
+ function addWalk(kind,X,N,range){
+ const margin=kind==='student'?.58:kind==='suit'?.44:kind==='delivery'?.4:.32
+ const inner=.2+margin,outer=width-margin
+ const fraction=(walks.length%3)/2
+ let shift=inner+(outer-inner)*fraction-.8
+ // 建物に近い列では元の位置に向けて戻す。
+ while(Math.abs(shift)>.01&&nearBuilding(X+side*s.un*shift,N-side*s.ux*shift,.4))shift/=2
+ walks.push({kind,x:X+side*s.un*shift,n:N-side*s.ux*shift,angle:s.angle,ux:s.ux,un:s.un,range})
+ }
  const target=population.fixed.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
  if(side===1&&target)
- walks.push({kind:target[2]==='normal'?undefined:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
+ addWalk(target[2]==='normal'?undefined:target[2],x,n,Math.min(16,length/2-2))
  else if(s.r>=3){
  // 中心の前後にも配置し、折り返し位置を端から2m以上離す。
  const stepAlong=Math.min(12,length/4)
@@ -190,7 +200,7 @@
  const area=areas.find(a=>a.left&&Math.hypot(X-a.x,N-a.n)<a.radius)
  if(!area||nearBuilding(X,N,.4))continue
  area.left--
- walks.push({kind:drawKind(area.mix),x:X,n:N,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2-Math.abs(offset))})
+ addWalk(drawKind(area.mix),X,N,Math.min(12,length/2-2-Math.abs(offset)))
  }
  }
  }
