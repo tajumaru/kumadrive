@@ -126,12 +126,11 @@ def main():
     game_tracks = Segments()
     # game.js が city.tracks に追加する新町・健軍方面の上下線も含める。
     source = "\n".join(p.read_text(encoding="utf8") for p in (TOOLS / "game").glob("*.js"))
-    shinmachi, _ = json.JSONDecoder().raw_decode(source.split("const shinmachi=", 1)[1].lstrip())
-    extension, _ = json.JSONDecoder().raw_decode(source.split("const kengunTracks=", 1)[1].lstrip())
+    tram_data = json.loads((TOOLS / "tram.json").read_text(encoding="utf8"))
     viaduct, _ = json.JSONDecoder().raw_decode(source.split("const viaduct=", 1)[1].lstrip())
     game_rail = Segments()
     game_rail.add_line([tuple(p) for p in viaduct])
-    for line in city["tracks"] + shinmachi + extension:
+    for line in city["tracks"] + tram_data["shinmachi"] + tram_data["kengunTracks"]:
         game_tracks.add_line([tuple(p) for p in line])
     terrain = json.loads((ROOT / "terrain.js").read_text(encoding="utf8").splitlines()[-1].removeprefix("const terrain = "))
     game_rivers = Segments()

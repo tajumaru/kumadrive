@@ -55,20 +55,18 @@
  }
  }
  }
- // 県庁。OSMの輪郭に県の配置図の階数を合わせる。高さは概算（設計書参照）。
- const prefecture=[
- [2606.7,-1397.4,13,0xe6dfcd], // 本館
- [2736.1,-1341.1,4,0xd6c4ad], // 議会棟
- [2612.8,-1288.7,10,0xd4dfe2], // 新館
- [2548.7,-1298.6,10,0xc9d0d3], // 警察棟
- [2560.8,-1211.8,7,0xe2e3df] // 防災センター
- ]
- for(const row of data.buildings||[]){
+ const details=new Map()
+ for(const item of data.details){
+ const key=item.x+','+item.n
+ if(!details.has(key))details.set(key,[])
+ details.get(key).push(item)
+ }
+ for(const [index,row] of data.buildings.entries()){
  let [h,...coords]=row
- // 駅舎の輪郭内に階段がある。入口を壁で塞がず、連絡橋と一緒に屋根を描く。
- if(coords[0]===1238.9&&coords[1]===-936.9){rand();rand();continue}
- // 新館と警察棟をまとめた重複輪郭だけ除く。乱数の順は保つ。
- if(coords[0]===2548.7&&coords[1]===-1298.6&&coords[2]===2551.8){rand();rand();continue}
+ const detail=details.get(coords[0]+','+coords[1])?.find(d=>d.nextX===undefined||d.nextX===coords[2])
+ const style=detail?.style
+ if(style==='skip')continue
+ const palette=data.colors[index]
  let ring
  function outline(){
  if(ring)return ring
@@ -78,7 +76,7 @@
  return ring
  }
  // 下通などのアーケードは道路を覆う屋根。
- if(!(coords[0]===-726.9&&coords[1]===-323.8||coords[0]===-142.8&&coords[1]===461.1)){
+ if(style!=='roof'){
  let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
  for(let k=0;k<coords.length;k+=2){
  left=Math.min(left,coords[k]);right=Math.max(right,coords[k])
@@ -91,8 +89,8 @@
  lots.get(key).push(outline)
  }
  }
- const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
- const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
+ const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(palette/4)]
+ const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][palette%4]
  let bottom
  function prepare(){
  const levels=outline().map(p=>ground(p.x,p.y))
@@ -109,7 +107,7 @@
  face(0xe7ebed,...tri.map(i=>[ring[i],h]))
  }
  // PLATEAU 熊本市2022の東棟。地上輪郭を屋根まで保つ。
- if(coords[0]===-910.6&&coords[1]===-148.1){
+ if(style==='sakura'){
  prepare()
  const startVertex=vertices.length
  const glass=0x285772,ivory=0xfff4dc
@@ -163,7 +161,7 @@
  continue
  }
  // 電車通りに長い正面を向ける市役所。低層部の上に窓の連なる本庁舎を置く。
- if(coords[0]===-522.4&&coords[1]===87.9){
+ if(style==='hall'){
  prepare()
  const hall=local([-470,123,.916],ground(-470,123)),stone=0xdedbd0,glass=0x35546a
  hall(0,5,0,106,14,43,stone,distant)
@@ -205,15 +203,12 @@
  }
  continue
  }
- if(coords[0]===-499.4&&coords[1]===125.4)continue // 庁舎に重なる旧図形
+ if(style==='hidden')continue // 庁舎に重なる旧図形
  // 石垣の内側の建物は天守と城郭に置き換える。
  if(data.castle&&coords[0]>-790&&coords[0]<-530&&coords[1]>240&&coords[1]<520)continue
- // 地図に建物としても載っているアーケードは専用の形に置き換える。
- if(coords[0]===-726.9&&coords[1]===-323.8)continue
- // 上通の屋根の建物輪郭。乱数の順は残す。
- if(coords[0]===-142.8&&coords[1]===461.1)continue
+ if(style==='roof')continue
  // 鶴屋本館の通町筋側の西端と東端。
- const tsuruya=coords[0]===-235.3&&coords[1]===67.4
+ const tsuruya=style==='tsuruya'
  function band(top,color){
  top=Math.min(top,h)
  if(top<=bottom)return
@@ -223,18 +218,17 @@
  })
  bottom=top
  }
- const wing=coords[0]>=2548&&coords[0]<2737&&prefecture.find(([x,n])=>coords[0]===x&&coords[1]===n)
- if(wing){
+ if(style==='prefecture'){
  const startVertex=vertices.length
  prepare()
- const [x,n,floors,stone]=wing
+ const {x,n,floors,stone}=detail
  h=floors*4
  for(let i=0;i<floors;i++){
  band(i*4+1,stone)
  band(i*4+3.25,i?0x456178:0x263f50)
  }
  band(h,stone)
- if(wing===prefecture[0]){
+ if(detail.main){
  // 本館南面。県庁通からのプロムナードは空け、玄関にだけ庇を出す。
  const a=Math.atan2(coords[7]-n,coords[6]-x),front=local([x,n,a],foundation)
  for(let i=0;i<=24;i++)front(i*5,h/2,0,.65,h,.8,stone,distant)
@@ -246,16 +240,15 @@
  clearVertices.push(...vertices.splice(startVertex))
  clearColors.push(...colors.splice(startVertex))
  continue
- }else if(coords[0]===-1282.4&&coords[1]===-243.5){
+ }else if(style==='post'){
  prepare()
  namePanel(post.name,-1293.1,-266.55,Math.atan2(-46.1,-21.4),foundation,7,23,4)
  namePanel(post.name,-1280.55,-300.5,Math.atan2(-21.8,46.5),foundation,7,23,4)
  }
- const hospital=hospitals.find(([,e,b])=>coords[0]===e&&coords[1]===b)
- if(hospital){
+ if(style==='hospital'){
  prepare()
  // 福田病院の南棟は道と平行なので、西から見える袖看板も付ける。
- if(coords[0]===-1323.1){
+ if(detail.sideSign){
  local([-1337,-249.9,0],foundation)(0,9.2,.45,.28,1,.95,0x697987)
  namePanel(fukuda.name,-1337,-252.9,-Math.PI/2,foundation,9.2,4.4,1.65)
  }
@@ -267,16 +260,16 @@
  for(let j=2;j<w-1.4;j+=4)
  for(let y=6;y<h-1;y+=3.6)put(j,y,.04,2.65,1.7,.12,glass,distant)
  })
- for(const [e,b,E,B] of hospital.slice(3)){
+ for(const [e,b,E,B] of detail.doors){
  const a=Math.atan2(B-b,E-e),x=(e+E)/2,n=(b+B)/2
  const put=local([x,n,a],foundation)
  put(0,1.8,.15,10,3.6,.4,glass)
  for(const j of [-5,-2,0,2,5])put(j,1.8,.4,.22,3.6,.3,white)
  put(0,3.65,1.6,12,.55,3.6,teal)
  for(const j of [-5,5])put(j,1.8,3,.4,3.6,.4,white)
- namePanel(hospital[0].name,x,n,a,foundation,6.4,hospital[0]===center?29:19,3.6)
+ namePanel(detail.name,x,n,a,foundation,6.4,detail.width,3.6)
  }
- }else if(coords[0]===-18.1&&coords[1]===-89.8){
+ }else if(style==='bank'){
  prepare()
  // 熊本支店。西の道路沿いの辺を基準に窓と看板を配置。
  const [e,b,E,B]=coords,a=Math.atan2(B-b,E-e),x=(e+E)/2,n=(b+B)/2
@@ -308,11 +301,10 @@
  panel(a,.1,9.8,21,3.3)
  front(0,6,3,.3,1.25,6,bronze)
  for(const side of [-1,1])panel(a+side*Math.PI/2,3,6,6,1.25)
- }else if((coords[0]===-189.4&&coords[1]===180.8)||
- (coords[0]===-110&&coords[1]===21.1)||(coords[0]===32.9&&coords[1]===-22.2)){
+ }else if(style==='hotel'||style==='eastHall'||style==='corner'){
  // びぷれす熊日会館、鶴屋東館、水道町南東角。輪郭は反時計回りなので外側は +Z。
  prepare()
- const hotel=coords[0]===-189.4,eastHall=coords[0]===-110
+ const hotel=style==='hotel',eastHall=style==='eastHall'
  const stone=hotel?0xe7e3df:eastHall?0xc6ae93:0x979fa5
  const glass=hotel?0x374754:eastHall?0x69909b:0x31566c
  const sill=0xf6f2e8

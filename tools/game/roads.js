@@ -96,30 +96,18 @@
  Math.abs(v+k*b.len/2)<w+Math.abs(k)*length+Math.abs(c)*r&&
  Math.abs(dx*b.ux+dn*b.un+b.len/2)<length+h*Math.abs(c)+w*Math.abs(k)
  }
- // 歩道の中心付近を指定。植え込みのない側で、交差点まで続く一区間を使う。
- const walkTargets=[
- [-1200,-893],[-1195,-789], // 熊本駅方向
- [-613,551],[-781,541],[-1043,402],[-1025,392], // 熊本城・二の丸
- [-746,-298],[-667,-285], // 辛島公園
- [-504,-142],[-249,40], // 下通
- [-226,271],[-122,405], // 上通
- [-361,103],[-300,162],[-193,372],[-543,528],[-664,599],[-775,-26],
- [-164,-253,'delivery'],[-384,-181,'delivery'],[-149,246,'delivery'],
- [-140,350,'delivery'],[-108,201,'delivery'],[-590,-114,'delivery'],
- [87,-22,'bike'],[-267,-220,'bike'],[-24,207,'bike'],[101,75,'bike'],
- [250,761,'bike'],[-88,449,'bike'],
- [-647,-95,'suit'],[-18,-151,'suit'],[79,16,'suit'],[-95,336,'suit'],[6,-85,'suit'],
- [157,238,'cart'],[287,403,'cart'],[210,709,'cart'],[324,544,'cart'],
- [131,274,'student'],[201,252,'student'],[311,754,'student'],[195,569,'student']
- ]
  const walks=[]
- const downtown=[
- [-760,-185,40],[0,0,34], // サクラマチ・水道町
- [-410,-170,28],[-170,320,28], // 下通・上通
- [-2295,-1312,40],[-134,-1882,12], // 熊本駅・南熊本駅
- [4499,-2800,14],[-314,-746,10] // 健軍商店街・熊大病院
- ]
-
+ const population=data.people
+ const areas=population.areas.map(a=>({...a,left:a.density}))
+ let personSeed=population.seed
+ function drawKind(mix){
+ personSeed=(Math.imul(personSeed,1664525)+1013904223)>>>0
+ let ticket=personSeed/4294967296*Object.values(mix).reduce((a,b)=>a+b,0)
+ for(const [kind,weight] of Object.entries(mix)){
+ ticket-=weight
+ if(ticket<0)return kind==='normal'?undefined:kind
+ }
+ }
  let medianCells
  function onMedian(X,N){
  return contains(medianCells.get(cell(X)+','+cell(N))||[],X,N)
@@ -191,13 +179,13 @@
  if(length>12){
  const d=begin+length/2
  const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
- const target=walkTargets.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
- const area=downtown.find(([X,N,left])=>left&&Math.hypot(x-X,n-N)<320)
+ const target=population.fixed.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
+ const area=areas.find(a=>a.left&&Math.hypot(x-a.x,n-a.n)<a.radius)
  if(side===1&&target)
- walks.push({kind:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
+ walks.push({kind:target[2]==='normal'?undefined:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
  else if(area&&s.r>=3&&!nearBuilding(x,n,.4)){
- area[2]--
- walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2)})
+ area.left--
+ walks.push({kind:drawKind(area.mix),x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2)})
  }
  }
  if(length>.2){
@@ -223,7 +211,7 @@
  const side=s.r+.95
  const x=s.x+s.ux*d-s.un*side,n=s.n+s.un*d+s.ux*side
  if(contains(roads,x,n)||contains(malls,x,n))continue
- // 追加範囲の並木で従来の建物の色が変わらないようにする。
+ // 追加範囲の並木だけ座標で色を決める。
  const added=x>367.8||n< -909.1
  const color=(added||s.x<-1595||s.x+s.ux*s.len<-1595.01?Math.abs(x%1):rand())<.5?0x459957:0x60ad4f
  if(contains(streams,x,n))continue
@@ -261,14 +249,7 @@
  const jfc={name:'日本政策金融公庫',x:-17.7,n:-106.3}
  const fukuda={name:'福田病院',x:-1337,n:-258}
  const center={name:'熊本医療センター',x:-1131,n:196}
- // 道路側から見て左端→右端。建物は地上輪郭の先頭座標で識別。
  const jikei={name:'慈恵病院',x:-2259,n:1036}
- const hospitals=[
- [jikei,-2299.3,1059,[-2264.4,1036.9,-2246.8,1037.9]],
- [fukuda,-1323.1,-229.7,[-1350,-249.5,-1325.2,-251.1],[-1348.4,-218,-1350,-249.5]],
- [fukuda,-1341.6,-171.6,[-1353.2,-208.8,-1322.3,-223.5]],
- [center,-1182,262.6,[-1177,191.7,-1141.3,186.9],[-1191,175.1,-1195.9,138.8]]
- ]
  function stopPanel(label,x,n,a,base,top){
  namePanel(label,x,n,a,base,top+.32,1.62,.58,false,true).material.fog=false
  }

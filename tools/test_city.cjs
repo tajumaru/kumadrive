@@ -25,3 +25,10 @@ const moved=a.slice()
 moved[1]+=10
 assert.deepEqual(buildings([a,b],{replace:{[key(a)]:moved},remove:[key(b)],add:[a]}),[moved,a])
 console.log('信号の向き・例外と建物の修正を確認')
+
+// 棟を先頭に追加し、残りを逆順にしても各棟の配色は変わらない。
+const {colors}=require('./colors.cjs')
+const palette=colors(city.buildings)
+const extra=[100,123456,234567,10,0,0,10]
+assert.deepEqual(colors([extra,...city.buildings.slice().reverse()]).slice(1).reverse(),palette)
+assert(palette.every(i=>Number.isInteger(i)&&i>=0&&i<20))

@@ -30,7 +30,9 @@ function buildings(rows, {replace,remove,add}) {
   return result.concat(add)
 }
 function release(raw) {
-  const {positions,crossings,departure,exceptions}=config
+  const {positions,departure,exceptions}=config
+  const people=require('./people.json')
+  const crossings=people.crossings.map(c=>c.signal)
   const priority=new Set([departure,...crossings])
   const all=new Map(raw.signals.map(row=>[row.join(','),row]))
   for(const key of config.omit)all.delete(key)
@@ -38,7 +40,8 @@ function release(raw) {
   const entries=[...all].sort(([a],[b])=>Number(priority.has(b))-Number(priority.has(a)))
   const kept=collect(entries,exceptions)
   const index=id=>kept.findIndex(([key])=>key===id)
-  const city={...raw,signals:kept.map(([,row])=>row),crossings:crossings.map(index),
+  const city={...raw,people,ports:require('./ports.json'),tram:require('./tram.json'),
+    details:require('./details.json'),signals:kept.map(([,row])=>row),crossings:crossings.map(index),
     departure:index(departure),buildings:buildings(raw.buildings,edits)}
   if(city.departure<0||city.crossings.includes(-1))throw Error('出発・横断用の信号がありません')
   const remaining=kept.length-collect(kept,exceptions).length

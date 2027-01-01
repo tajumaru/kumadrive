@@ -347,7 +347,7 @@
  const blocked=active.some(s=>{
  const d=(s.x-X)*s.ux+(s.n-N)*s.un-s.line
  return d>1.7&&d<14&&ux*s.ux+un*s.un>.65&&
- Math.abs((X-s.x)*s.un-(N-s.n)*s.ux)<=s.r&&(elapsed+s.offset)%21>9
+ Math.abs((X-s.x)*s.un-(N-s.n)*s.ux)<=s.r&&signalTime(s)>greenSeconds-1
  })||people.some(p=>{
  const dx=p.x-X,dn=-p.z-N,d=dx*ux+dn*un
  return d>0&&d<14&&Math.abs(dx*un-dn*ux)<1.5
