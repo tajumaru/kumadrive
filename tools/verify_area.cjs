@@ -57,7 +57,14 @@ function photoPage() {
       n=point.n
       yaw=-point.heading*Math.PI/180
       nose=front()
+      car.visible=!point.driver
       frame(performance.now())
+      if(point.driver){
+        const ux=-Math.sin(yaw),un=Math.cos(yaw),eye=ground(x,n)+1.3
+        cam.position.set(x,eye,-n)
+        cam.lookAt(x+ux*20,eye,-n-un*20)
+        renderer.render(scene,cam)
+      }
       if(point.map){streetMap.showModal();drawMap()}
       await new Promise(requestAnimationFrame)
       if(patrol.parent || x!==point.x || n!==point.n)

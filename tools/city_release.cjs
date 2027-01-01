@@ -40,7 +40,7 @@ function release(raw) {
   const entries=[...all].sort(([a],[b])=>Number(priority.has(b))-Number(priority.has(a)))
   const kept=collect(entries,exceptions)
   const index=id=>kept.findIndex(([key])=>key===id)
-  const city={...raw,people,ports:require('./ports.json'),tram:require('./tram.json'),
+  const city={...raw,people,signs:require('./signs.json'),ports:require('./ports.json'),tram:require('./tram.json'),
     details:require('./details.json'),signals:kept.map(([,row])=>row),crossings:crossings.map(index),
     departure:index(departure),buildings:buildings(raw.buildings,edits)}
   if(city.departure<0||city.crossings.includes(-1))throw Error('出発・横断用の信号がありません')
