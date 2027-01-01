@@ -153,9 +153,10 @@ async function game(data){
  const angle=Math.atan2(-dx,dn),put=local([x,n,angle])
  const segment={name,route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
  if(pedestrian){
+ segment.upper=points[1]>points.at(-1)
  segment.setback=i===points.length-4?(points[1]<N?9:13):0
  malls.push(segment)
- put(0,-.08,-len/2,width,.04,len+1,0xe2b888,paving)
+ put(0,-.08,-len/2,segment.upper?11:width,.04,len+1,0xe2b888,paving)
  continue
  }
  roads.push(segment)
@@ -391,21 +392,26 @@ async function game(data){
  [fukuda,-1341.6,-171.6,[-1353.2,-208.8,-1322.3,-223.5]],
  [center,-1182,262.6,[-1177,191.7,-1141.3,186.9],[-1191,175.1,-1195.9,138.8]]
  ]
- function namePanel(label,x,n,a,base,y,w,h,guide=false){
+ function stopPanel(label,x,n,a,base,top){
+ namePanel(label,x,n,a,base,top+.32,1.62,.58,false,true).material.fog=false
+ }
+ function namePanel(label,x,n,a,base,y,w,h,guide=false,station=false){
  const canvas=document.createElement('canvas')
- canvas.width=1024;canvas.height=192
+ canvas.width=station?536:1024;canvas.height=192
  const ctx=canvas.getContext('2d')
- const ink=guide?'white':(label===post.name||label==='鶴屋')?'#c52324':'#006364'
+ if(station)ctx.scale(536/1024,1)
+ const ink=station?'#002223':guide?'white':(label===post.name||label==='鶴屋')?'#c52324':'#006364'
  ctx.fillStyle=guide?'#0648a5':'white'
  ctx.fillRect(0,0,1024,192)
  ctx.strokeStyle=ctx.fillStyle=ink
  ctx.lineWidth=7;ctx.strokeRect(9,9,1006,174)
  ctx.textBaseline='middle';ctx.textAlign='center'
- ctx.font='bold 142px sans-serif'
+ ctx.font=station?'bold 158px sans-serif':'bold 142px sans-serif'
  ctx.translate(512,100)
  ctx.scale((label==='P'?570:958)/ctx.measureText(label).width,1)
  ctx.fillText(label,0,0)
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
+ if(station)panel.material.map.anisotropy=4
  panel.rotation.y=a
  panel.position.set(x+.22*Math.sin(a),base+y,-n+.22*Math.cos(a))
  scene.add(panel)
@@ -613,6 +619,11 @@ async function game(data){
  for(const x of [11,18,25])platform(x,1.7,3.15,.14,2.8,.14,0x394d55)
  platform(18,3.13,2.43,16,.18,2,0xe6e6dc)
  platform(18,3.1,3.44,16,.22,.08,0x138575)
+ const a=Math.atan2(51.52,39.46)
+ for(const side of [-1,1]){
+ const p=arcadePoint([-503,157.59,a],18+side*7.8,0,2.43)
+ stopPanel('市役所前',p.x,-p.z,a+side*Math.PI/2,ground(p.x,-p.z),3.22)
+ }
  continue
  }
  if(coords[0]===-499.4&&coords[1]===125.4)continue // 庁舎に重なる旧図形
@@ -620,6 +631,8 @@ async function game(data){
  if(data.castle&&coords[0]>-790&&coords[0]<-530&&coords[1]>240&&coords[1]<520)continue
  // 地図に建物としても載っているアーケードは専用の形に置き換える。
  if(coords[0]===-726.9&&coords[1]===-323.8)continue
+ // 上通の屋根の建物輪郭。判定と乱数の順は残す。
+ if(coords[0]===-142.8&&coords[1]===461.1)continue
  // 鶴屋本館の通町筋側の西端と東端。
  const tsuruya=coords[0]===-235.3&&coords[1]===67.4
  function band(top,color){
@@ -862,7 +875,10 @@ async function game(data){
  stop(0,.38,-1.8,20,.04,.24,0xffc32d)
  for(const u of [-6,0,6])stop(u,1.8,-3,.14,3,.14,0x394d55)
  stop(0,3.3,-2.4,14,.2,1.7,0xe6e6dc)
- for(const side of [-1,1])namePanel('市立体育館前',x-2.4*Math.sin(a),n+2.4*Math.cos(a),a+side*Math.PI/2,base,3.95,4.8,1).material.fog=false
+ for(const side of [-1,1]){
+ const p=arcadePoint([x,n,a],side*6.8,0,-2.4)
+ stopPanel('市立体育館前',p.x,-p.z,a+side*Math.PI/2,base,3.4)
+ }
  }
  // OSM の停車点。西行き通町筋は従来の線路の直線区間内にある。
  const downtownStops=[
@@ -879,7 +895,7 @@ async function game(data){
  put(0,3.18,-3.37,16,.23,.1,0x138575)
  for(const side of [-1,1]){
  const u=side*7.8
- namePanel(label,x+u*Math.cos(a)-2.45*Math.sin(a),n+u*Math.sin(a)+2.45*Math.cos(a),a+side*Math.PI/2,base,3.77,2.65,.91).material.fog=false
+ stopPanel(label,x+u*Math.cos(a)-2.45*Math.sin(a),n+u*Math.sin(a)+2.45*Math.cos(a),a+side*Math.PI/2,base,3.29)
  }
  for(const u of [-10,-8,-6,-4,-2,0,2,4,6,8,10])put(u,.9,-3.18,.085,1.12,.085,metal)
  for(const y of [.72,1.39])put(0,y,-3.18,20,.085,.085,metal)
@@ -1253,46 +1269,209 @@ async function game(data){
  stop.progress=t>=13?T.MathUtils.clamp((t-13-margin)/(8-2*margin),0,1):0
  }
  }
- // 両商店街の中心線に沿って採光屋根と左右の店先を並べる。
+ // 上通と下通。判定と歩行者には従来の中心線と幅を使う。
+ const roundPost=new T.CylinderGeometry(.5,.5,1,16)
+ const limestone=0xe3dfd1,bronze=0x465655
+ function arcadePoint(frame,x,y,z){
+ const [e,n,a]=frame
+ return new T.Vector3(x,y,z).applyAxisAngle(vertical,a).add(new T.Vector3(e,0,-n))
+ }
+ // 円弧の断面を奥に延ばす。天窓と横桟で同じ曲線を共有する。
+ function vault(frame,z,length,thick,rib){
+ const shape=new T.PlaneGeometry(11,length,16,1)
+ const pos=shape.attributes.position
+ for(let i=0;i<pos.count;i++){
+ const x=pos.getX(i),p=arcadePoint(frame,x,0,z-pos.getY(i))
+ pos.setXYZ(i,p.x,ground(p.x,-p.z)+6.5+Math.sqrt(36-x*x)-thick,p.z)
+ }
+ shape.computeVertexNormals()
+ const mat=new T.MeshBasicMaterial({color:rib?0xada797:0xeaf7ff,side:T.DoubleSide,transparent:!rib,opacity:rib?1:.72})
+ scene.add(new T.Mesh(shape,mat))
+ }
+ // 床を地形に沿わせる。上通は板の継ぎ目、下通は同心円の目地。
+ function mallFloor(frame,dir){
+ const upper=dir<0,w=upper?11:11.8
+ const canvas=document.createElement('canvas')
+ canvas.width=768;canvas.height=3072
+ const c=canvas.getContext('2d')
+ c.fillStyle='#bcb6ac';c.fillRect(0,0,768,3072)
+ for(let y=0;y<3072;y+=32)for(let x=0;x<768;x+=32){
+ c.fillStyle=(x+y)%96?'#dbd6ce':'#d4cfc6'
+ c.fillRect(x,y,31,31)
+ }
+ if(upper){
+ c.fillStyle='#47352d';c.fillRect(224,0,320,3072)
+ for(let y=0;y<3072;y+=16)for(let x=224;x<544;x+=80){
+ c.fillStyle=['#715043','#67473b','#775749','#624638'][(y/16+x/16+Math.floor(y/48))%4]
+ c.fillRect(x,y,79,15)
+ }
+ for(let y=0;y<3072;y+=384){
+ c.fillStyle='#bebbb2';c.fillRect(224,y,320,6)
+ }
+ }else{
+ c.lineWidth=2.5;c.strokeStyle='#897568'
+ for(let y=0;y<=3264;y+=96)for(let x=(y%192?0:-96);x<=864;x+=192){
+ for(let k=1;k<=6;k++){
+ const r=k*16
+ for(let j=0;j<k*4;j++){
+ const a=Math.PI*(1+j/(4*k)),b=a+Math.PI/(4*k)
+ c.beginPath();c.arc(x,y,r,a,b);c.arc(x,y,r-16,b,a,true);c.closePath()
+ c.fillStyle=['#cab6a5','#e2d7c9','#c1afa0','#ede1cf'][(j+k)%4]
+ c.fill();c.stroke()
+ }
+ }
+ }
+ }
+ const geo=new T.PlaneGeometry(w,44,4,44),p=geo.attributes.position
+ for(let i=0;i<p.count;i++){
+ const q=arcadePoint(frame,p.getX(i),0,dir*(22+p.getY(i)))
+ p.setXYZ(i,q.x,ground(q.x,-q.z)+.075,q.z)
+ }
+ scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),side:T.DoubleSide})))
+ }
+ function shopfronts(frame,dir){
+ const upper=dir<0,put=local(frame),edge=upper?5.5:5.8
+ const colors=upper?[0x465553,0xb8a28a,0x645955,0x334957]:[0x8d3036,0xd79835,0x23656a,0x393e49]
+ mallFloor(frame,dir)
+ for(let i=0;i<8;i++)for(const side of [-1,1]){
+ const z=dir*(i+.5)*5.5,x=side*edge
+ const trim=colors[(i+(side+1))%4]
+ put(x,4.5,z,.2,9,5.5,limestone)
+ put(x-side*.13,1.72,z,.12,3.35,5.2,0x344854)
+ put(x-side*.15,5.9,z,.14,2.65,4.94,0x596972)
+ for(const d of [-2,-1,0,1,2]){
+ put(x-side*.24,1.6,z+d,.07,3.1,.075,bronze)
+ put(x-side*.23,2.93,z+d,.08,.12,.81,0xffedbf)
+ if(d!==0)put(x-side*.23,1.19,z+d,.08,1.39,.84,d%2?0xbda68a:0x977966)
+ }
+ put(x-side*.35,3.79,z,.67,.72,5.26,trim)
+ put(x-side*.5,3.38,z,.36,.08,5.16,0xffecc4)
+ put(x-side*.28,4.55,z-dir*2,.55,8.95,.55,limestone,roundPost)
+ put(x-side*.28,.38,z-dir*2,.59,.76,.59,bronze,roundPost)
+ put(x-side*.8,5.25,z+dir*1.9,.89,1.72,.18,trim)
+ for(let j=-1;j<=1;j++)put(x-side*.8,5.25+j*.38,z+dir*1.9,.48,.14,.21,0xfff2d9)
+ for(let j=-1;j<=1;j++)put(side*4.28,8.14,z+j*1.75,.43,.13,.43,0xfff6d6,roundPost)
+ if(!upper){
+ put(side*3.7,7.86,z,.19,.2,5.55,0xffebae)
+ put(side*3.7,8.62,z,.09,1.5,.1,bronze)
+ }
+ }
+ }
+ function localFromGate(frame,length){
+ const p=arcadePoint(frame,0,0,length)
+ return local([p.x,-p.z,frame[2]])
+ }
  for(const s of malls){
- const put=local([s.x,s.n,s.angle])
- const end=s.len-s.setback
+ const frame=[s.x,s.n,s.angle]
+ // 下通の最初の屋根は道路中心からずれた既存の門に合わせる。
+ const put=!s.upper&&s.setback&&data.arcade
+ ?localFromGate(data.arcade,s.len-s.setback):local(frame)
+ const end=s.len-s.setback,upper=s.upper
+ const bays=Math.ceil(end/6),step=end/bays
+ if(upper){
+ vault(frame,-end/2,end+.3,0,false)
+ for(let i=-4;i<=4;i++){
+ const x=i*1.22
+ put(x,6.5+Math.sqrt(36-x*x),-end/2,.09,.14,end,0xb9b6ad)
+ }
+ for(let k=0;k<=bays;k++)vault(frame,-step*k,.22,.09,true)
+ for(const side of [-1,1]){
+ put(side*5,8.95,-end/2,1.05,.46,end,limestone)
+ put(side*5.68,4.4,-end/2,.32,8.8,end,0x566168)
+ }
+ }else{
  for(let i=-4;i<=4;i++)
  put(i*1.32,10.6-.15*i*i,-end/2,1.36,.38,end+1,0x96cdd9)
  for(const side of [-1,1]){
  put(side*5.6,7.9,-end/2,.8,.65,end,0xf6ead2)
- put(side*5.5,3,-end/2,.42,6,end,0x30465a)
+ if(!s.setback)put(side*5.5,3,-end/2,.42,6,end,0x30465a)
  }
- const bays=Math.ceil(end/6),step=end/bays
+ }
  for(let k=0;k<bays;k++){
  const z=-step*k
+ if(!s.setback||end+z>44)for(const side of [-1,1]){
+ const x=side*(upper?5.32:5)
+ put(x,4,z,.34,8,.34,0xfaf1de)
+ put(x,3.7,z-step/2,1.3,.55,step-.15,(upper?[0x706259,0xa49073,0x456365]:[0xb84b42,0xe9b45e,0x258980])[k%3])
+ }
+ if(!upper)for(let i=-4;i<=4;i++)put(i*1.32,10.4-.15*i*i,z,1.36,.4,.25,0xfaf6e5)
+ }
+ if(!upper||!s.setback)continue
+ // 電車通り側。左右の石張りの塔の間にガラスと横ルーバー。
+ const entrance=[s.x+s.ux*end,s.n+s.un*end,s.angle+Math.PI]
+ const [e,n,a]=entrance,base=ground(e,n),gate=local(entrance,base)
+ shopfronts(entrance,-1)
+ for(let j=0;j<13;j++)gate(0,.04,.5+j,11,.04,.98,j%2?0xbeb8b1:0xc6c1bf)
+ gate(0,10.45,-.65,11.8,8,1,0x445962)
+ for(let j=-4;j<=4;j++)gate(j*.68,10.38,-.09,.052,7.65,.1,0x96b1b6)
+ for(let j=0;j<17;j++)gate(0,7.2+j*.385,.1,5.3,.14,.46,0xc3b8a2)
  for(const side of [-1,1]){
- put(side*5,4,z,.34,8,.34,0xfaf1de)
- put(side*5,3.7,z-step/2,1.3,.55,step-.15,[0xb84b42,0xe9b45e,0x258980][k%3])
+ gate(side*4.45,10.6,0,3.5,8.4,.96,limestone)
+ gate(side*5.75,7.4,0,1.1,14.8,1.5,limestone)
+ gate(side*4.98,3.26,.42,.66,6.52,.66,bronze,roundPost)
+ gate(side*4.98,6,.42,.78,.65,.78,limestone,roundPost)
+ for(let j=0;j<12;j++)gate(side*4.45,6.9+j*.65,.77,3.5,.025,.03,0xafa997)
+ gate(side*4.45,14.99,0,3.82,.32,1.96,bronze)
  }
- for(let i=-4;i<=4;i++)put(i*1.32,10.4-.15*i*i,z,1.36,.4,.25,0xfaf6e5)
+ for(let j=-6;j<=6;j++){
+ const x=j*1.04,y=6.93-.016*x*x
+ gate(x,y,1.51,1.06,.13,3.18,0x91b5b6)
+ gate(x,y-.14,1.51,.09,.23,3.21,bronze)
+ gate(x,y,3.14,1.06,.21,.15,bronze)
  }
+ const letters=document.createElement('canvas')
+ letters.width=1024;letters.height=128
+ const pen=letters.getContext('2d')
+ pen.font='bold 100px serif';pen.textAlign='center'
+ Array.from('KAMITORI').forEach((ch,i)=>{
+ pen.fillStyle='#69401b';pen.fillText(ch,66+i*128,110)
+ pen.fillStyle='#ffc04b';pen.fillText(ch,63+i*128,106)
+ })
+ const title=new T.Mesh(new T.PlaneGeometry(8.2,1.04),new T.MeshBasicMaterial({map:new T.CanvasTexture(letters),transparent:true}))
+ title.rotation.y=a;title.position.copy(arcadePoint(entrance,0,base+7.37,3.25))
+ scene.add(title)
  }
  if(data.arcade){
  const [east,north,angle]=data.arcade
  const gate=local(data.arcade)
- const ivory=0xeeeae0,steel=0x415969
+ shopfronts(data.arcade,1)
+ const ivory=0xd5d6d2,steel=0x41474b
+ // 左は暗い曲面の外壁、右は角の縦長の窓と明るい外装。
+ gate(11,9,2,8.6,18,8.6,0x383a43,roundPost)
+ for(let j=0;j<9;j++)gate(11,3.9+j*1.7,2,8.68,.065,8.68,0x20252d,roundPost)
+ gate(11,3.55,2,8.98,.7,8.98,ivory,roundPost)
+ gate(-10.5,9,1,7,18,5,0xb4b5b8)
+ gate(-8.3,10,-1.56,2.4,14,.16,0x53626e)
+ for(let j=0;j<5;j++)gate(-8.3,3.6+j*3.1,-1.71,2.6,.15,.22,ivory)
  for(const side of [-1,1]){
- gate(side*6.5,6,0,1,12,2,ivory)
+ gate(side*10,1.66,-1.92,5.8,3.32,.4,0x28343e)
+ gate(side*10,3.24,-2.23,5.95,.6,.58,side>0?0x9b3031:steel)
+ for(let i=0;i<5;i++){
+ gate(side*(7.6+i*1.2),1.45,-2.17,.09,2.9,.12,ivory)
+ gate(side*(7.6+i*1.2),2.74,-2.18,1.08,.11,.14,0xffe0ac)
+ }
+ }
+ for(let i=0;i<8;i++)gate(0,.044,-.4-i*.8,14,.04,.78,i%2?0xd3cac0:0xc8bfb5)
+ for(const side of [-1,1]){
+ gate(side*6.5,6,0,1,12,2,steel)
  gate(side*6.5,3,-1,.48,6,.12,steel)
  }
  // 庇の下面、縁取り、通りに向かって伸びる梁。
- gate(0,5.8,-1.6,14.6,.38,5.8,ivory)
- gate(0,5.85,-4.5,14.6,.22,.12,steel)
- for(let i=-4;i<=4;i++)gate(i*1.6,5.55,-1.6,.12,.18,5.7,steel)
+ for(let j=-8;j<=8;j++){
+ const x=j*.96,z=-4.45+.024*x*x
+ gate(x,5.62,z/2,.98,.52,-z+.2,ivory)
+ for(let k=-1;k<=1;k++)gate(x,5.62+k*.17,z-.12,.98,.045,.07,steel)
+ gate(x,5.31,z/2,.09,.12,-z,steel)
+ if(j%3===0)gate(x,5.26,z+.54,.32,.07,.32,0xfff3c6,roundPost)
+ }
 
  // ガラスと文字を一枚に描き、中央が通り側へ膨らむように曲げる。
  const glass=document.createElement('canvas')
  glass.width=1024;glass.height=512
  const ctx=glass.getContext('2d')
  const sky=ctx.createLinearGradient(0,0,0,512)
- sky.addColorStop(0,'#256184')
- sky.addColorStop(.58,'#8ccde4')
+ sky.addColorStop(0,'#425360')
+ sky.addColorStop(.58,'#9fbabd')
  sky.addColorStop(1,'#315269')
  ctx.fillStyle=sky;ctx.fillRect(0,0,1024,512)
  for(let i=0;i<12;i++){
@@ -1314,13 +1493,13 @@ async function game(data){
  ctx.strokeText(label,512,y)
  ctx.fillText(label,512,y)
  }
- lettering('Shintengai',115,'italic bold 96px serif')
- lettering('SHIMOTORI',262,'bold 138px sans-serif')
+ lettering('Shintengai',300,'bold 104px serif')
+ lettering('SHIMOTORI',453,'bold 87px sans-serif')
  const facade=new T.PlaneGeometry(14,6,12)
  const points=facade.attributes.position
  for(let i=0;i<points.count;i++){
  const t=points.getX(i)/7
- points.setZ(i,2.6-3*t*t)
+ points.setZ(i,2.8-2*t*t)
  }
  const front=new T.Mesh(facade,new T.MeshBasicMaterial({map:new T.CanvasTexture(glass)}))
  front.rotation.y=angle+Math.PI
@@ -1329,9 +1508,9 @@ async function game(data){
  // 各ガラス面の上端に合わせて笠木を置く。
  for(let i=-6;i<6;i++){
  const t=(2*i+1)/12
- const center=new T.Vector3(7*t,3,3*t*t+3/144-2.6)
+ const center=new T.Vector3(7*t,3,2*t*t+2/144-2.8)
  center.applyAxisAngle(new T.Vector3(0,1,0),angle).add(front.position)
- block(center,angle-Math.atan2(6*t,7),Math.hypot(7/6,t)+.04,.25,.42,ivory,cube,0)
+ block(center,angle-Math.atan2(4*t,7),Math.hypot(7/6,2*t/3)+.04,.25,.42,ivory,cube,0)
  }
  }
 
