@@ -346,114 +346,65 @@
  tower(53,13,1,2,0x172639)
  }
  }
- // OSM の交差点座標と道路名。熊本高森線のこの区間はコースの通称で表示。
- // 行き先は build_city.py と同じく水道町から東・北への距離（m）。
- const station=['熊本駅',-2295,-1312],castle=['熊本城',...data.castle]
- const shrine=['藤崎宮',214,742],karashima=['辛島町',-747,-360]
- function sign(east,north,along,streetName,destinations,height=5){
- const stop=stops.find(s=>s.x===east&&s.n===north)
- if(!stop)return
- const {a,ux,un,r}=stop
- const side=-r-1
- const x=east+ux*along+un*side,n=north+un*along-ux*side
+ for(const {signal:[east,north,a],before,street,area,height=5} of data.signs.streets){
+ const {ux,un,r}=stops.find(s=>s.x===east&&s.n===north&&s.a===a)
+ const x=east-ux*before-un*(r+1),n=north-un*before+ux*(r+1)
  const put=local([x,n,a],ground(x,n))
  const canvas=document.createElement('canvas')
- canvas.width=512;canvas.height=512
+ canvas.width=512;canvas.height=237
  const ctx=canvas.getContext('2d')
- ctx.textBaseline='middle'
- ctx.textAlign='center'
- ctx.fillStyle='#0648a5'
- ctx.fillRect(0,0,512,512)
- ctx.strokeStyle='white';ctx.lineWidth=6
- ctx.strokeRect(10,10,492,250)
- ctx.fillStyle='white'
- ctx.font='bold 100px sans-serif'
- destinations.forEach(([label,tx,tn],i)=>{
- const y=78+i*116
- ctx.fillText(label,310,y,350)
- // 進行方向が上、運転席から見た右が右。行き先への直線をこの二軸に投影。
- const dx=tx-x,dn=tn-n
- ctx.save()
- ctx.translate(76,y)
- ctx.rotate(Math.atan2(dx*un-dn*ux,dx*ux+dn*un))
- ctx.beginPath()
- ctx.moveTo(0,47);ctx.lineTo(0,-43)
- ctx.moveTo(-34,-9);ctx.lineTo(0,-43);ctx.lineTo(34,-9)
- ctx.lineWidth=16;ctx.stroke()
- ctx.restore()
- })
- ctx.fillRect(5,275,502,232)
+ ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='bold 100px sans-serif'
+ ctx.fillStyle='#0648a5';ctx.fillRect(0,0,512,237)
+ ctx.fillStyle='white';ctx.fillRect(5,0,502,232)
  ctx.fillStyle='#073777'
- ctx.fillText(streetName==='国道3号'?'水道町':data.name,256,334,475)
- ctx.fillRect(18,389,476,4)
- ctx.fillText(streetName,256,450,475)
- // 同じ画像を上下に分け、通り名は元の位置と寸法を保つ。
- const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)})
- function panel(right,y,forward,width,h,top,bottom){
- const plane=new T.PlaneGeometry(width,h)
- const uv=plane.attributes.uv
- for(let i=0;i<uv.count;i++)uv.setY(i,1-(uv.getY(i)?top:bottom)/512)
- const face=new T.Mesh(plane,material)
+ ctx.fillText(area,256,59,475)
+ ctx.fillRect(18,114,476,4)
+ ctx.fillText(street,256,175,475)
+ const h=4*237/512,y=height-2+h/2
+ const face=new T.Mesh(new T.PlaneGeometry(4,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
  face.rotation.y=a
- face.position.set(right,y,.1-forward).applyAxisAngle(new T.Vector3(0,1,0),a)
+ face.position.set(1.45,y,.1).applyAxisAngle(new T.Vector3(0,1,0),a)
  face.position.add(new T.Vector3(x,ground(x,n),-n))
  scene.add(face)
- put(right,y,-forward,width,h,.16,0x8c9aa5)
- }
- const streetHeight=4*(512-275)/512
- panel(1.45,height-2+streetHeight/2,0,4,streetHeight,275,512)
- if(!destinations.length){
+ put(1.45,y,0,4,h,.16,0x8c9aa5)
  put(0,height/2,0,.18,height,.18,0x697987)
- return
  }
- // 信号の少し奥に、歩道の支柱から車道中央へ腕を伸ばす。
- const right=r+1,forward=2.5-along,guideY=7.8
- const reach=forward+.16
- put(0,guideY/2,0,.21,guideY,.21,0x697987)
- put(0,guideY,-reach/2,.19,.19,reach,0x697987)
- put(right/2,guideY,-reach,right,.19,.19,0x697987)
- panel(right,guideY,forward,2.8,1.47,0,270)
- }
- sign(0,0,-5,'国道3号',[],4.3)
- sign(-240.2,80,-6,'駕町通り',[castle,station])
- sign(-286.8,102,-7,'下通',[castle,karashima])
- sign(-235.7,93.9,-6,'上通',[shrine,station])
- sign(-5.1,17,-6,'国道3号',[])
- // 鶴屋東館前の東行き予告標識。写真の交差点図を簡略化。
- {
- const {x,n,ux,un,a,r}=stops.find(s=>s.x===-5.1&&s.n===17&&s.r===5)
- const e=x-56*ux,b=n-56*un,base=ground(e,b)
- const put=local([e,b,a],base)
- put(-r-1,3.7,0,.2,7.4,.2,0x667785)
- put(-(r+1)/2,7.3,0,r+1,.2,.2,0x667785)
+ for(const {x:e,n:b,heading,pole,left,ahead,right,sideRoute,prefRoute} of data.signs.guides){
+ const a=-heading*Math.PI/180,ux=-Math.sin(a),un=Math.cos(a)
+ const base=ground(e,b),put=local([e,b,a],base)
+ put(-pole,3.7,0,.2,7.4,.2,0x667785)
+ put(-pole/2,7.3,0,pole,.2,.2,0x667785)
  const canvas=document.createElement('canvas')
  canvas.width=640;canvas.height=440
  const ctx=canvas.getContext('2d')
  ctx.fillStyle='#0648a5';ctx.fillRect(0,0,640,440)
  ctx.fillStyle=ctx.strokeStyle='white';ctx.lineWidth=6;ctx.strokeRect(5,5,630,430)
  ctx.textAlign='center';ctx.font='bold 56px sans-serif'
- ctx.fillText('県庁　水前寺公園',320,69)
- for(const [u,top,low] of [[140,'久留米','植木'],[500,'八代','宇土']]){
- ctx.fillText(top,u,171);ctx.fillText(low,u,241)
+ ctx.fillText(ahead.join('　'),320,69,600)
+ for(const [u,labels] of [[140,left],[500,right]]){
+ if(!labels)continue
+ labels.forEach((label,i)=>ctx.fillText(label,u,171+i*70,245))
+ if(!sideRoute)continue
  ctx.beginPath()
  ctx.moveTo(u-40,279);ctx.lineTo(u+40,279);ctx.lineTo(u,346);ctx.closePath();ctx.stroke()
- ctx.fillText('3',u,318)
+ ctx.fillText(sideRoute,u,318)
  }
  ctx.lineWidth=13;ctx.beginPath()
  ctx.moveTo(320,434);ctx.lineTo(320,98)
  ctx.moveTo(285,133);ctx.lineTo(320,98);ctx.lineTo(355,133)
- ctx.moveTo(51,380);ctx.lineTo(589,380)
- for(const u of [51,589]){
+ ctx.moveTo(51,380);ctx.lineTo(right?589:320,380)
+ for(const u of right?[51,589]:[51]){
  const v=u===51?88:552
  ctx.moveTo(v,345);ctx.lineTo(u,380);ctx.lineTo(v,415)
  }
  ctx.stroke()
- // 直進は県道28号。番号の裏だけ矢印を抜く。
+ if(prefRoute){
  ctx.fillStyle='#0648a5';ctx.fillRect(275,184,90,78)
  ctx.lineWidth=5;ctx.beginPath()
  for(let i=0;i<6;i++)ctx.lineTo(320+45*Math.cos(i*Math.PI/3),223+45*Math.sin(i*Math.PI/3))
  ctx.closePath();ctx.stroke()
- ctx.fillStyle='white';ctx.font='bold 43px sans-serif';ctx.fillText('28',320,239)
+ ctx.fillStyle='white';ctx.font='bold 43px sans-serif';ctx.fillText(prefRoute,320,239)
+ }
  put(0,6.7,0,5,3.44,.16,0x8c9aa5)
  const board=new T.Mesh(new T.PlaneGeometry(5,3.44),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
  board.rotation.y=a
