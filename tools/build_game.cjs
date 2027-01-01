@@ -18,7 +18,15 @@ async function build() {
     },
     bundle: true, globalName: 'THREE', minify: true, outfile: 'three.min.js'
   })
-  fs.writeFileSync('index.html', html.replace(/<script>[\s\S]*?<\/script>/,
-    () => '<script>' + code + '</script>'))
+  const page = html.replace(/<script>[\s\S]*?<\/script>/,
+    () => '<script>' + code + '</script>')
+  fs.writeFileSync('index.html', page)
+
+  const model = 'models/norukuma.glb'
+  const embedded = 'data:model/gltf-binary;base64,' + fs.readFileSync(model, 'base64')
+  const standalone = page.replace(model, embedded).replace(
+    /<script src="(three\.min|terrain|city)\.js"><\/script>/g,
+    (_, name) => '<script>' + fs.readFileSync(name + '.js', 'utf8') + '</script>')
+  fs.writeFileSync('gyan-itte-gyan.html', standalone)
 }
 build()
