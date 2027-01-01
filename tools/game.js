@@ -3,7 +3,7 @@ game(city)
 async function game(data){
  const loading=$('loading')
  function progress(percent){
- loading.textContent='街を読み込み中　'+percent+'%'
+ $('percent').textContent='街を読み込み中　'+percent+'%'
  return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
  }
  await progress(15)
@@ -2122,6 +2122,18 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  function silence(){
  try{window.speechSynthesis?.cancel()}catch{}
  }
+ // タップ中に音声を準備する。音声一覧がまだ空でも端末の日本語設定を使う。
+ function prepareVoice(){
+ try{
+ speechSynthesis.getVoices()
+ if(muted)return
+ speechSynthesis.resume()
+ const warmup=new SpeechSynthesisUtterance(' ')
+ warmup.lang='ja-JP'
+ warmup.volume=0
+ speechSynthesis.speak(warmup)
+ }catch{}
+ }
  function say(line,key){
  if($('direction').textContent!==line)$('direction').textContent=line
  if(key===spoken)return
@@ -2132,8 +2144,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  voice.lang='ja-JP'
  const voices=speechSynthesis.getVoices()
  const local=voices.find(v=>v.localService&&/^ja/i.test(v.lang))
- if(!local)return
- voice.voice=local
+ if(local)voice.voice=local
  silence()
  speechSynthesis.speak(voice)
  }catch{}
@@ -2142,6 +2153,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  muted=!muted
  $('voice').textContent=muted?'声を出す':'声を止める'
  silence()
+ if(!muted)prepareVoice()
  spoken=''
  }
  function clearRoute(){
@@ -2309,6 +2321,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  }
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{
+ if(loading.isConnected)return
  if((e.code==='KeyH'||e.key?.toLowerCase()==='h')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)$('hazard').click()
  if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){if(walking&&!held.size)basis=heading;held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
@@ -2405,12 +2418,20 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  document.querySelector('footer').style.display=''
  for(const move of trams)move(0,true)
  updateDistricts(x,n)
+ if(loading.isConnected){
+ $('percent').textContent='街を読み込み中　100%'
+ $('startGame').disabled=false
+ $('startGame').onclick=()=>{
+ prepareVoice()
+ loading.close()
+ loading.remove()
+ beginFrames()
+ }
+ }else beginFrames()
+ }
+ function beginFrames(){
  last=performance.now()
  requestAnimationFrame(frame)
- if(loading.isConnected){
- loading.textContent='街を読み込み中　100%'
- requestAnimationFrame(()=>loading.remove())
- }
  }
  $('restart').onclick=restart
  let crash=''

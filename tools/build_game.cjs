@@ -21,7 +21,9 @@ async function build() {
     },
     bundle: true, globalName: 'THREE', minify: true, outfile: 'three.min.js'
   })
-  const page = html.replace(/<script>[\s\S]*?<\/script>/,
+  const splash = fs.readFileSync('tools/splash.html', 'utf8')
+  const page = html.replace(/<(?:div|dialog) id="loading"[\s\S]*?(?=<script src="three.min.js">)/, () => splash)
+    .replace(/<script>[\s\S]*?<\/script>/,
     () => '<script>' + code + '</script>')
   fs.writeFileSync('index.html', page)
 
@@ -36,9 +38,17 @@ async function build() {
     JSON.parse(json)
     return `const city = JSON.parse(new TextDecoder().decode(${unpack(json)}));`
   })
-  const standalone = page.replace(`'${model}'`, embedded).replace(
+  // 単一版だけ変数名を短縮し、標高も街と同じ方法で格納して絵の分を抑える。
+  const compact = await minify(source, { compress: false, format: { quote_style: 3 } })
+  const terrain = fs.readFileSync('terrain.js', 'utf8').replace(/const terrain = (.*)/, (_, json) => {
+    JSON.parse(json)
+    return `const terrain = JSON.parse(new TextDecoder().decode(${unpack(json)}))`
+  })
+  const standalone = page.replace(code, () => compact.code)
+    .replace('src="title.webp"', `src="data:image/webp;base64,${fs.readFileSync('title.webp').toString('base64')}"`)
+    .replace(`'${model}'`, embedded).replace(
     /<script src="(three\.min|terrain|city)\.js"><\/script>/g,
-    (_, name) => '<script>' + (name === 'city' ? city : fs.readFileSync(name + '.js', 'utf8')) + '</script>')
+    (_, name) => '<script>' + (name === 'city' ? city : name === 'terrain' ? terrain : fs.readFileSync(name + '.js', 'utf8')) + '</script>')
   fs.writeFileSync('gyan-itte-gyan.html', standalone)
 }
 build()
