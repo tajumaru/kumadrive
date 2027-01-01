@@ -108,7 +108,7 @@
  // 信号の横位置はゲームの道幅に合わせ、灯火だけ色を更新する。
  // 洗馬橋南側（OSM 1522316143）。東と南からの進入。
  await progress(65)
- const signals=data.signals.concat([[-1201.8,-353.9,1.5188,8],[-1201.8,-353.9,-.0584,5]])
+ const signals=data.signals
  const bulbs=new T.InstancedMesh(new T.CircleGeometry(.30,16),new T.MeshBasicMaterial(),signals.length*3)
  const lit=[0x00ffac,0xffda00,0xff2424].map(c=>new T.Color(c)),dark=new T.Color(0x586471)
 
@@ -229,13 +229,7 @@
  sidewalks(rails)
  const clothes=[0xe54745,0x225bb5,0xffb31a,0x078679,0xa14b98,0xffeee1]
  // 横断歩道は信号の位置と向きで選び、渡る道路の信号を参照する。
- const crossings=[
- [-1105.7,-827.8,1.36], // 熊本駅方向
- [-445.5,241.1,2.45], // 熊本城側
- [-755.5,-330.4,-1.73], // 辛島公園
- [-445.5,-165.5,1.25],[-445.5,-165.5,-1.88], // 下通
- [-286.8,102,1.02],[-240.2,80,1.25],[0,0,1.24] // 通町筋・両商店街入口
- ].map(([x,n,a])=>stops.find(s=>s.crossing&&s.x===x&&s.n===n&&Math.abs(s.a-a)<.01))
+ const crossings=data.crossings.map(i=>stops[i]).filter(s=>s.crossing)
  // 下通の通路を左右に分け、交差点の手前で折り返す。
  for(const s of malls){
  if(s.n>110||s.len<18)continue

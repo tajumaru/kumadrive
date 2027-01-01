@@ -38,7 +38,7 @@ async function build() {
     bundle: true, globalName: 'THREE', minify: true, outfile: 'three.min.js'
   })
   const splash = fs.readFileSync('tools/splash.html', 'utf8')
-  const page = html.replace(/<(?:div|dialog) id="loading"[\s\S]*?(?=<script src="three.min.js">)/, () => splash)
+  const page = html.replace(/<(?:div|dialog) id="loading"[\s\S]*?(?=<script src="three.min.js">)/, () => splash.replace('{{version}}', require('./version.json').version))
     .replace(/<script>[\s\S]*?<\/script>/,
     () => '<script>' + code + '</script>')
 
@@ -94,7 +94,7 @@ async function build() {
     }
     return rows
   }
-  const original = JSON.parse(fs.readFileSync('city.json', 'utf8'))
+  const original = require('./city_release.cjs').release(JSON.parse(fs.readFileSync('city.json', 'utf8')))
   const { roads, buildings, ...rest } = original
   const decoder = `
 for(const key of ["roads","buildings","parks","malls"]){

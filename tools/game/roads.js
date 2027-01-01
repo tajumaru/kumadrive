@@ -77,6 +77,7 @@
  }
  // 上下線の間の市電軌道も走行可能。
  if(best===Infinity&&contains(rails,x,n))name=x>64||x<-440?'電車通り':'通町筋'
+ if(best===Infinity&&onMedian(x,n))name='国道3号'
  if(borrowed)name='チャリチャリ '+name
  if($('title').textContent!==name)$('title').textContent=name
  }
@@ -114,6 +115,21 @@
  const walks=[]
  const downtown=[[-760,-185,14],[0,0,14]]
 
+ let medianCells
+ function onMedian(X,N){
+ return contains(medianCells.get(cell(X)+','+cell(N))||[],X,N)
+ }
+ function onPavement(X,N){
+ return contains(roads,X,N)||contains(rails,X,N)||onMedian(X,N)
+ }
+ function leftShoulder(X,N,angle){
+ if(onPavement(X,N))return false
+ const ux=-Math.sin(angle),un=Math.cos(angle)
+ return (streetCells.get(cell(X)+','+cell(N))||[]).some(s=>{
+ const side=(N-s.n)*ux-(X-s.x)*un
+ return Math.abs(ux*s.ux+un*s.un)>.85&&side>s.r&&distanceSquared(s,X,N)<(s.r+3)**2
+ })
+ }
  function sidewalks(rails){
  // 国道3号は北行きから対向車線の中心まで、交差点でも同じ高さで舗装する。
  // 区間の長さや曲がる位置が上下線で違うので、端点も含めて最寄りの点を探す。
@@ -144,6 +160,7 @@
  prev={here,other,mid}
  }
  }
+ medianCells=indexStreets([...median.values()].flat().filter(s=>s.r<7))
  // 横から入る道の歩道も上下線の間には作らない。
  const paths=indexStreets(surfaces.concat(malls,rails))
  for(const s of surfaces){

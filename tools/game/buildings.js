@@ -14,6 +14,17 @@
  }
  return false
  }
+ // 移動中も半径より短い間隔で調べ、細い壁を飛び越さない。
+ function hitsWall(x,n,X,N,angle,cycle){
+ const r=cycle?.34:.82,reach=cycle?.55:1.24
+ const steps=Math.max(1,Math.ceil(Math.hypot(X-x,N-n)/r))
+ for(let i=1;i<=steps;i++){
+ const e=x+(X-x)*i/steps,b=n+(N-n)*i/steps
+ for(const t of [-reach,0,reach])
+ if(nearBuilding(e-t*Math.sin(angle),b+t*Math.cos(angle),r))return true
+ }
+ return false
+ }
  // 一般の建物は近くの街区だけ立体にする。駐車判定は未準備の輪郭もその場で作れる。
  await progress(35)
  const districts=new Map()
@@ -67,7 +78,7 @@
  return ring
  }
  // 下通などのアーケードは道路を覆う屋根。
- if(coords[0]!==-726.9||coords[1]!==-323.8){
+ if(!(coords[0]===-726.9&&coords[1]===-323.8||coords[0]===-142.8&&coords[1]===461.1)){
  let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
  for(let k=0;k<coords.length;k+=2){
  left=Math.min(left,coords[k]);right=Math.max(right,coords[k])
@@ -199,7 +210,7 @@
  if(data.castle&&coords[0]>-790&&coords[0]<-530&&coords[1]>240&&coords[1]<520)continue
  // 地図に建物としても載っているアーケードは専用の形に置き換える。
  if(coords[0]===-726.9&&coords[1]===-323.8)continue
- // 上通の屋根の建物輪郭。判定と乱数の順は残す。
+ // 上通の屋根の建物輪郭。乱数の順は残す。
  if(coords[0]===-142.8&&coords[1]===461.1)continue
  // 鶴屋本館の通町筋側の西端と東端。
  const tsuruya=coords[0]===-235.3&&coords[1]===67.4

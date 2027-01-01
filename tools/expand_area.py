@@ -180,7 +180,7 @@ def main():
     print("地図データ:", Path(osm_path).stat().st_size, "バイト")
 
     # 途中で失敗した範囲を次回「追加済み」と扱わない。
-    files = [STATE_PATH, TOOLS / "game.js"] + [
+    files = [STATE_PATH, TOOLS / "game" / "route.js"] + [
         ROOT / name for name in ("city.json", "terrain.js", "index.html", "README.md",
                                 "three.min.js", "gyan-itte-gyan.html")
     ]
@@ -224,7 +224,7 @@ def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
 
     # 目的地の名前を地図の行き先一覧に足す（すでにある時はそのまま）。
     if args.label:
-        src = (TOOLS / "game.js").read_text(encoding="utf8")
+        src = (TOOLS / "game" / "route.js").read_text(encoding="utf8")
         label = json.dumps(args.label, ensure_ascii=False).replace("<", r"\u003c")
         at = src.index("const places=")
         end = src.index("\n for(const [e,b,label] of places)", at)
@@ -243,7 +243,7 @@ def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
                 fmt_num(args.lat),
                 label,
             )
-            (TOOLS / "game.js").write_text(src[:end] + entry + src[end:], encoding="utf8")
+            (TOOLS / "game" / "route.js").write_text(src[:end] + entry + src[end:], encoding="utf8")
             print("行き先に足しました:", args.label)
 
     readme_path = ROOT / "README.md"
@@ -261,7 +261,7 @@ def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
             env["NODE_PATH"] = str(NODETOOLS)
         else:
             run(
-                "npm install --no-save --package-lock=false terser@5.51.4 three@0.160.0 esbuild@0.28.2".split(),
+                "npm install --no-save --package-lock=false terser@5.51.4 three@0.160.0 esbuild@0.28.2 fflate@0.8.2".split(),
                 cwd=ROOT,
             )
     run(["node", TOOLS / "build_game.cjs"], cwd=ROOT, env=env)

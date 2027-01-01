@@ -117,7 +117,9 @@
  let best=null,cost=Infinity
  for(const s of streetCells.get(cell(x)+','+cell(n))||[]){
  const dot=s.ux*fx+s.un*fn
- if(Math.abs(dot)<.6||distanceSquared(s,x,n)>s.r*s.r)continue
+ if(Math.abs(dot)<.6)continue
+ // 中央線から寄せ始めるときは進行方向に合う側の車道を選ぶ。
+ if(distanceSquared(s,x,n)>s.r*s.r&&!(s.name==='国道3号'&&dot>.9&&onMedian(x,n)))continue
  const d=distanceSquared(s,x+3*fx,n+3*fn)+25*(1-dot*dot)
  if(d<cost){best=s;cost=d}
  }
@@ -331,7 +333,7 @@
  }
  const ux=-Math.sin(angle),un=Math.cos(angle)
  // 路肩を探している間も建物に進入しない。
- if(m.search&&[-1.4,-.7,0,.7,1.4].some(d=>nearBuilding(X+d*ux,N+d*un,1.03))){
+ if(hitsWall(x,n,X,N,angle,false)||m.search&&[-1.4,-.7,0,.7,1.4].some(d=>nearBuilding(X+d*ux,N+d*un,1.03))){
  v=0
  setHazard(false)
  boundaryMessage='ここでは停車できません'

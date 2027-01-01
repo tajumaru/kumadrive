@@ -125,7 +125,7 @@ def main():
         game_roads.add_line(list(zip(row[1::2], row[2::2])))
     game_tracks = Segments()
     # game.js が city.tracks に追加する新町・健軍方面の上下線も含める。
-    source = (TOOLS / "game.js").read_text(encoding="utf8")
+    source = "\n".join(p.read_text(encoding="utf8") for p in (TOOLS / "game").glob("*.js"))
     shinmachi, _ = json.JSONDecoder().raw_decode(source.split("const shinmachi=", 1)[1].lstrip())
     extension, _ = json.JSONDecoder().raw_decode(source.split("const kengunTracks=", 1)[1].lstrip())
     viaduct, _ = json.JSONDecoder().raw_decode(source.split("const viaduct=", 1)[1].lstrip())

@@ -1,0 +1,56 @@
+name: 街の点検と配布
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+      - run: npm install --no-save --package-lock=false terser@5.51.4 three@0.160.0 esbuild@0.28.2 fflate@0.8.2
+      - name: 一括点検
+        run: CHROME_PATH="$(command -v google-chrome)" node tools/check.cjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: game
+          path: gyan-itte-gyan.html
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+      - name: 版ごとの記録と単一ファイルを公開
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=v$(node -p "require('./tools/version.json').version")
+          tag="$version-${GITHUB_SHA:0:12}"
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null) | "#\(.number)"] | unique | join(", ")')
+          node tools/release_notes.cjs "${prs:-main への直接反映}" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "ギャン行ってギャン $version" --notes-file "$RUNNER_TEMP/notes.md" gyan-itte-gyan.html
+          else
+            gh release upload "$tag" gyan-itte-gyan.html --clobber
+          fi
