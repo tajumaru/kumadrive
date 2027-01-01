@@ -1840,6 +1840,7 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  boundaryMessage=""
  setHazard(true)
  }
+ $('closeMap').onclick=()=>streetMap.close()
  openMap.onclick=()=>{
  if(!walking&&(!hazard||parkingMove||v!==0||patrol.parent))return
  resetControls()
@@ -2211,7 +2212,7 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  document.body.classList.toggle('walking',walking)
  board.textContent=walking?'乗る':'降りる'
  stick.setAttribute('aria-label',walking?'歩く向きと速さ':'左右に動かしてハンドル操作')
- streetMap.querySelector('button').textContent=walking?'歩行に戻る':'運転に戻る'
+ $('closeMap').textContent=walking?'歩行に戻る':'運転に戻る'
  updateParking()
  }
  function walk(dt){
