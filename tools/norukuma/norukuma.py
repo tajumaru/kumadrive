@@ -1,5 +1,7 @@
-"""Run with Blender 4.3 -b --factory-startup -P norukuma.py in a fresh scene."""
+"""Run with Blender 5.2 -b --factory-startup -P norukuma.py in a fresh scene."""
 import bpy as b
+import numpy as np
+from random import Random
 from math import sin,cos,pi
 from mathutils import Vector
 from pathlib import Path
@@ -18,6 +20,67 @@ def mat(name,h):
     p.inputs['Specular IOR Level'].default_value=.12
     return m
 fur=mat('Sky','76D5F6')
+# Seamless layers of short, slightly wavy fibres, packed into the GLB.
+def plush():
+    rng=np.random.default_rng(12)
+    y,x=np.indices((128,128))
+    def noise(w,h):
+        field=rng.standard_normal((h,w))
+        u,v=x*w/128,y*h/128
+        i,j=u.astype(int),v.astype(int)
+        return sum(field[(j+b)%h,(i+a)%w]*abs(1-a-(u-i))*abs(1-b-(v-j))
+                   for a in range(2) for b in range(2))
+    drift=noise(9,8)
+    x=x+2*drift
+    shade=1+.10*noise(22,18)+.16*noise(75,32)+.07*noise(128,92)
+    pixels=np.ones((128,128,4),dtype=np.float32)
+    pixels[:,:,:3]=np.clip(shade[:,:,None]*[118,213,246]/255,0,1)
+    img=b.data.images.new('Plush',128,128,alpha=False)
+    img.pixels.foreach_set(pixels.ravel())
+    img.pack()
+    tree=fur.node_tree
+    tex=tree.nodes.new('ShaderNodeTexImage')
+    tex.image=img
+    tree.links.new(tex.outputs['Color'],tree.nodes['Principled BSDF'].inputs['Base Color'])
+plush()
+tuft=mat('Fluff','82D9F8')
+rng=Random(42)
+
+# Short tapered tips follow the smooth shading of the underlying sphere.
+def fluff(o,size,count):
+    verts,faces,normals=[],[],[]
+    for i in range(count):
+        z=rng.uniform(-1,1)
+        a=rng.random()*2*pi
+        r=(1-z*z)**.5
+        n=Vector((r*cos(a),r*sin(a),z))
+        # Leave the face, inner ears and belly clear of protruding tips.
+        if o.name.startswith(("Head","Ear","Body")) and n.y < -.42:
+            continue
+        center=Vector([v*t for v,t in zip(n,size)])
+        normal=Vector([v/t for v,t in zip(n,size)]).normalized()
+        down=Vector((0,0,-1))
+        across=Vector((-sin(a),cos(a),0))
+        lean=(down-normal*down.dot(normal)+across*rng.uniform(-.8,.8)).normalized()
+        width=normal.cross(lean)*rng.uniform(.005,.011)
+        base=center-normal*.0025
+        tip=center+normal*rng.uniform(.004,.010)+lean*.012
+        if tip.z+o.location.z<.015:continue
+        k=len(verts)
+        verts.extend((base-width,base+width,tip))
+        normals.extend([normal]*3)
+        faces.append((k,k+2,k+1))
+    mesh=b.data.meshes.new('Tips')
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    for f in mesh.polygons:f.use_smooth=True
+    mesh.normals_split_custom_set_from_vertices(normals)
+    tips=b.data.objects.new('Tips',mesh)
+    s.collection.objects.link(tips)
+    tips.location=o.location
+    tips.rotation_euler=o.rotation_euler
+    mesh.materials.append(tuft)
+
 cream=mat('Vanilla','FFF1D2')
 white=mat('Snow','FFFFFC')
 pink=mat('Blush','FFA7B5')
@@ -37,9 +100,14 @@ def ball(name,m,pos,size,n=12,r=8,tilt=0):
     o=finish(name,m)
     o.scale=size
     o.rotation_euler.y=tilt
+    if m==fur:
+        for loop in o.data.uv_layers.active.data:
+            loop.uv.x*=round(2*pi*size[0]/.37)
+            loop.uv.y*=max(1,round(pi*size[2]/.37))
+        fluff(o,size,dict(Head=450,Body=140,Paw=42,Arm=45,Ear=55)[name])
     return o
 ball('Head',fur,(0,0,.584),(.335,.254,.277),24,16)
-ball('Face',cream,(0,-.123,.559),(.289,.169,.217),24,14)
+ball('Face',cream,(0,-.123,.565),(.278,.169,.260),24,14)
 ball('Body',fur,(0,0,.233),(.202,.16,.197),16,12)
 ball('Belly',white,(0,-.112,.219),(.132,.073,.133),20,12)
 ball('Nose',red,(0,-.293,.55),(.024,.017,.019))
@@ -83,7 +151,7 @@ b.ops.object.join()
 model=b.context.object
 model.name='Norukuma'
 b.ops.object.transform_apply(location=True,rotation=True,scale=True)
-b.ops.export_scene.gltf(filepath=str(out/'norukuma.glb'),export_texcoords=False,use_selection=True,export_materials='EXPORT')
+b.ops.export_scene.gltf(filepath=str(out.parents[1]/'models'/'norukuma.glb'),export_texcoords=True,use_selection=True,export_materials='EXPORT')
 s.render.engine='CYCLES'
 s.cycles.samples=10
 s.cycles.use_denoising=True
@@ -111,4 +179,3 @@ for name,pos in [('front',(0,-3,.45)),('side',(3,0,.45)),('back',(0,3,.45))]:
     aim(c)
     s.render.filepath=str(out/(name+'.png'))
     b.ops.render.render(write_still=True)
-
