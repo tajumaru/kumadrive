@@ -99,6 +99,7 @@ async function build() {
     return rows
   }
   const original = require('./city_release.cjs').release(JSON.parse(fs.readFileSync('city.json', 'utf8')))
+  original.colors = require('./colors.cjs').colors(original.buildings)
   const { roads, buildings, ...rest } = original
   const decoder = `
 for(const key of ["roads","buildings","parks","malls"]){

@@ -3,6 +3,9 @@ window.gameChecks = () => {
  const checks=[]
  const check=(name,pass)=>checks.push([name,!!pass])
  check('歩行者は横断中の人を含めて300人',people.length===300)
+ for(const [kind,total] of Object.entries({delivery:6,bike:5,suit:5,cart:4,student:4})){
+   check(kind+" の組数",walks.filter(w=>w.kind===kind).length===total)
+ }
  const a=-Math.atan2(21.8,65.8)
  check('公庫前の中央線',onPavement(-35.3,-93)&&!leftShoulder(-35.3,-93,a))
  const savedX=x,savedN=n
