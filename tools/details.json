@@ -10,6 +10,7 @@
   {"name": "県庁防災センター", "x": 2560.8, "n": -1211.8, "style": "prefecture", "floors": 7, "stone": 14869471, "main": false},
   {"name": "サクラマチ", "x": -910.6, "n": -148.1, "style": "sakura"},
   {"name": "市役所", "x": -522.4, "n": 87.9, "style": "hall"},
+  {"name": "市役所駐車場", "x": -397.2, "n": 48.9, "style": "garage"},
   {"name": "旧庁舎", "x": -499.4, "n": 125.4, "style": "hidden"},
   {"name": "鶴屋本館", "x": -235.3, "n": 67.4, "style": "tsuruya"},
   {"name": "熊本中央郵便局", "x": -1282.4, "n": -243.5, "style": "post"},
