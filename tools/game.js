@@ -13,7 +13,7 @@ function game(data){
  const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
  // 60m 格子を南東から北西へ分割。車や支柱にも同じ三角形の高さを使う。
  function ground(x,n){
- const u=T.MathUtils.clamp(x/60+43,0,terrain.grid[0].length-1.00001),v=T.MathUtils.clamp(n/60+58,0,terrain.grid.length-1.00001)
+ const u=T.MathUtils.clamp((x-terrain.x0)/60,0,terrain.grid[0].length-1.00001),v=T.MathUtils.clamp((n-terrain.n0)/60,0,terrain.grid.length-1.00001)
  const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
  const lo=terrain.grid[j],hi=terrain.grid[j+1]
  return .1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:

@@ -5,6 +5,12 @@ import math
 import sys
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
+
+# 格子の範囲は tools/area_state.json が正。直書きしない。
+state = json.loads((Path(__file__).parent / "area_state.json").read_text(encoding="utf8"))
+gx0, gx1 = state["grid"]["x0"], state["grid"]["x1"]
+gn0, gn1 = state["grid"]["n0"], state["grid"]["n1"]
 
 
 @functools.lru_cache(None)
@@ -38,8 +44,8 @@ for way in root.findall("way"):
     width = {"白川": 72, "坪井川": 14}.get(tags.get("name"))
     if width and tags.get("waterway") == "river":
         points = [nodes[p.get("ref")] for p in way.findall("nd")]
-        rivers.append([width, [p for p in points if -2590 < p[0] < 5100 and -3480 < p[1] < 1340]])
+        rivers.append([width, [p for p in points if gx0 - 10 < p[0] < gx1 and gn0 < p[1] < gn1 + 20]])
 
-grid = [[height(x,n) for x in range(-2580,5101,60)] for n in range(-3480,1321,60)]
+grid = [[height(x,n) for x in range(gx0,gx1+1,60)] for n in range(gn0,gn1+1,60)]
 print("// 国土地理院 標高タイル（基盤地図情報数値標高モデル）加工 / © OpenStreetMap contributors ODbL")
-print("const terrain =", json.dumps(dict(grid=grid,rivers=rivers), separators=(",",":")))
+print("const terrain =", json.dumps(dict(grid=grid,rivers=rivers,x0=gx0,n0=gn0), separators=(",",":")))
