@@ -2496,8 +2496,9 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  resetControls()
  steer=0
  if(goal)route()
+ zoom=1
  streetMap.showModal()
- drawMap()
+ mapMode(false)
  }
  const kengun='健軍（ピアクレス）'
  const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],[jikei.x,jikei.n,jikei.name],
@@ -2663,6 +2664,63 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  }
 
  const mapLandmarks=(data.landmarks||[]).filter(p=>p[2]!=='市立体育館前（県庁通）')
+ const mapView=$('mapCanvas'),fingers=new Map()
+ let zoom=1,mapX,mapN,mapScale,tap,warping=false
+ function mapMode(warp){
+ warping=walking&&warp
+ $('warp').hidden=!walking
+ $('warp').textContent=warping?'目的地選択に戻る':'徒歩ワープ'
+ $('warpHint').hidden=!warping
+ $('navigation').hidden=warping
+ drawMap()
+ }
+ $('warp').onclick=()=>mapMode(!warping)
+ streetMap.onclose=()=>{fingers.clear();tap=null}
+ function moveMap(a,b,factor=1){
+ const next=T.MathUtils.clamp(zoom*factor,1,64)
+ mapX+=((a.x-mapView.clientWidth/2)-(b.x-mapView.clientWidth/2)*zoom/next)/mapScale
+ mapN-=((a.y-mapView.clientHeight/2)-(b.y-mapView.clientHeight/2)*zoom/next)/mapScale
+ zoom=next
+ drawMap()
+ }
+ mapView.onwheel=e=>{
+ e.preventDefault()
+ const p={x:e.offsetX,y:e.offsetY}
+ moveMap(p,p,e.deltaY<0?1.25:.8)
+ }
+ function focusPoint(){
+ const [a,b=a]=fingers.values()
+ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}
+ }
+ mapView.onpointerdown=e=>{
+ if(e.button!==0)return
+ mapView.setPointerCapture(e.pointerId)
+ fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY})
+ tap=fingers.size===1?focusPoint():null
+ }
+ mapView.onpointermove=e=>{
+ if(!fingers.has(e.pointerId))return
+ const a=focusPoint()
+ fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY})
+ const b=focusPoint()
+ if(tap&&gapPixels(tap,b)<7)return
+ moveMap(tap||a,b,a.d&&b.d?b.d/a.d:1)
+ tap=null
+ }
+ function gapPixels(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+ mapView.onlostpointercapture=mapView.onpointercancel=e=>{
+ if(fingers.delete(e.pointerId))tap=null
+ }
+ mapView.onpointerup=e=>{
+ if(!fingers.delete(e.pointerId)||!tap)return
+ const p=tap
+ tap=null
+ if(gapPixels(p,{x:e.offsetX,y:e.offsetY})>=7)return
+ const X=mapX+(p.x-mapView.clientWidth/2)/mapScale
+ const N=mapN-(p.y-mapView.clientHeight/2)/mapScale
+ if(!warping)return selectGoal(X,N)
+ if(walking&&X>=west&&X<=east&&N>=south&&N<=north)warpTo(X,N)
+ }
  function drawMap(){
  const canvas=$('mapCanvas'),w=canvas.clientWidth,h=canvas.clientHeight
  const ratio=Math.min(devicePixelRatio,2)
@@ -2670,9 +2728,15 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  canvas.height=h*ratio
  const ctx=canvas.getContext('2d')
  ctx.scale(ratio,ratio)
- const scale=Math.min((w-28)/(east-west),(h-28)/(north-south))
- const X=e=>w/2+(e-(west+east)/2)*scale
- const Y=n=>h/2-(n-(north+south)/2)*scale
+ const scale=mapScale=zoom*Math.min((w-28)/(east-west),(h-28)/(north-south))
+ function centerAxis(value,min,max,size){
+ const margin=Math.min((max-min)/2,(size-28)/(2*scale))
+ return T.MathUtils.clamp(value??(min+max)/2,min+margin,max-margin)
+ }
+ mapX=centerAxis(mapX,west,east,w)
+ mapN=centerAxis(mapN,south,north,h)
+ const X=e=>w/2+(e-mapX)*scale
+ const Y=n=>h/2-(n-mapN)*scale
  ctx.lineCap='round'
  for(const segments of [streams,malls,roads]){
  for(const s of segments){
@@ -2683,9 +2747,6 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  ctx.lineTo(X(s.x+s.ux*s.len),Y(s.n+s.un*s.len))
  ctx.stroke()
  }
- }
- canvas.onclick=event=>{
- selectGoal((event.offsetX-w/2)/scale+(west+east)/2,(h/2-event.offsetY)/scale+(north+south)/2)
  }
  if(goal){
  ctx.beginPath()
@@ -2708,6 +2769,7 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  const labels=[]
  for(const [e,b,label] of [...places,[-280,100,'通町筋']]){
  const px=X(e),py=Y(b)
+ if(px<0||px>w||py<0||py>h)continue
  ctx.fillRect(px-2,py-2,4,4)
  const half=ctx.measureText(label).width/2+3
  const tx=T.MathUtils.clamp(px+(label==='水道町'?32:0),half,w-half)
@@ -3514,6 +3576,25 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  Math.abs(dn*Math.cos(yaw)-dx*Math.sin(yaw))>2)&&
  !nearBuilding(X,N,.36)&&!streams.some(s=>distanceSquared(s,X,N)<(s.r+.36)**2)
  }
+ // 地上の歩行判定を使い、押した点から半径・円周とも約1m刻みで探す。
+ function warpTo(X,N){
+ const oldLift=lift
+ lift=0
+ for(let r=0;r<=Math.hypot(east-west,north-south);r++){
+ const count=Math.max(1,Math.ceil(2*Math.PI*r))
+ for(let i=0;i<count;i++){
+ const a=i*2*Math.PI/count,e=X+r*Math.cos(a),b=N+r*Math.sin(a)
+ if(!canWalk(e,b))continue
+ wx=e
+ wn=b
+ lift=walkSurface(e,b)
+ radarTime=-Infinity
+ streetMap.close()
+ return
+ }
+ }
+ lift=oldLift
+ }
  const nearby=()=>lift<.38&&Math.hypot(wx-x,wn-n)<=3.4
  board.onclick=()=>{
  if(borrowed){
@@ -3584,12 +3665,13 @@ await loadNorukuma().catch(error=>console.warn('従来ののるくまを使い�
  }
  const radar=document.createElement('canvas')
  radar.width=radar.height=320
- radar.style.cssText='inset:14px auto auto 14px;width:160px;height:160px;border-radius:50%;border:3px solid white;z-index:1;pointer-events:none;box-shadow:0 3px 12px #0005'
+ radar.style.cssText='inset:14px auto auto 14px;width:160px;height:160px;border-radius:50%;border:3px solid white;z-index:1;cursor:pointer;box-shadow:0 3px 12px #0005'
  radar.setAttribute('aria-label','現在地（進む方向が上）')
  const desktop=matchMedia('(min-width:760px) and (pointer:fine), (min-width:760px) and (pointer:none)')
  function showRadar(){radar.hidden=!desktop.matches||navigator.userAgentData?.mobile===true}
  desktop.addEventListener('change',showRadar)
  showRadar()
+ radar.onclick=()=>openMap.click()
  document.body.append(radar)
  let radarTime=-Infinity
  function drawRadar(now){
