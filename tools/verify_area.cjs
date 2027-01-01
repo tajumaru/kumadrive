@@ -4,7 +4,7 @@
 //   1. 起動してエラーが出ない
 //   2. 行き先の一覧に目的の地名がある
 //   3. 地図にその地名の文字が描かれる
-//   4. その目的地までのルートが引ける（案内の文が出る）
+//   4. その目的地までのルートが引ける（地図の青い線が目的地の丸に届く）
 const fs = require('node:fs')
 const http = require('node:http')
 const os = require('node:os')
@@ -12,7 +12,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 
 const args = process.argv.slice(2)
-const label = args[args.indexOf('--label') + 1]
+const label = args.includes('--label') && args[args.indexOf('--label') + 1]
 if (!label) {
   console.error('使い方: node tools/verify_area.cjs --label 地名')
   process.exit(2)
@@ -94,9 +94,30 @@ async function main() {
   await call('Log.enable')
   // 地図に描かれた文字を記録する仕掛けを、ページの読み込み前に仕込む。
   await call('Page.addScriptToEvaluateOnNewDocument', {
-    source: `window.__drawn=[];window.__strokes=[];
-      for(const k of ['fillText','strokeText']){const f=CanvasRenderingContext2D.prototype[k];CanvasRenderingContext2D.prototype[k]=function(t,...a){window.__drawn.push(String(t));return f.call(this,t,...a)}}
-      const _stroke=CanvasRenderingContext2D.prototype.stroke;CanvasRenderingContext2D.prototype.stroke=function(...a){window.__strokes.push(String(this.strokeStyle));return _stroke.apply(this,a)}`
+    source: `{
+      const proto=CanvasRenderingContext2D.prototype
+      const paths=new WeakMap()
+      for(const k of ['fillText','beginPath','moveTo','lineTo','arc','stroke']){
+        const original=proto[k]
+        proto[k]=function(...args){
+          const result=original.apply(this,args)
+          if(this.canvas.id!=='mapCanvas'||!window.__mapCheck)return result
+          const check=window.__mapCheck
+          if(k==='fillText')check.labels.push(String(args[0]))
+          if(k==='beginPath')paths.set(this,{})
+          const p=paths.get(this)
+          if(!p)return result
+          if(k==='moveTo')p.start=args
+          if(k==='lineTo')p.end=args
+          if(k==='arc')p.circle=args
+          if(k==='stroke'&&this.strokeStyle==='#0061ff'){
+            if(p.start&&p.end&&Math.hypot(p.start[0]-p.end[0],p.start[1]-p.end[1])>0)check.end=p.end
+            if(p.circle&&check.end)check.reached=Math.hypot(p.circle[0]-check.end[0],p.circle[1]-check.end[1])<1
+          }
+          return result
+        }
+      }
+    }`
   })
   await call('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` })
 
@@ -122,18 +143,19 @@ async function main() {
     if (has) {
       await evaluate(`(()=>{const d=document.getElementById('streetMap');if(!d.open)d.showModal();
         const s=document.getElementById('places');s.selectedIndex=[...s.options].findIndex(o=>o.text===${JSON.stringify(label)});
-        s.dispatchEvent(new Event('change'));return true})()`)
+        window.__mapCheck={labels:[]};s.dispatchEvent(new Event('change'));return true})()`)
       await sleep(3000)
-      const drawn = await evaluate(`window.__drawn.includes(${JSON.stringify(label)})`)
+      const drawn = await evaluate(`window.__mapCheck.labels.includes(${JSON.stringify(label)})`)
       results.push(['地図に「' + label + '」の文字が描かれる', !!drawn])
       // ルートが引けた証拠は、目的地の表示と、地図に青いルートの線が描かれること。
       // （案内の文は運転が始まってから出るので、ここでは見ない）
       const dest = await evaluate(`document.getElementById('destination').textContent`)
-      const routed = await evaluate(`window.__strokes.filter(s=>s==='#0061ff').length`)
-      results.push(['目的地までのルートが引ける', dest === '目的地　' + label && routed > 0])
+      const routed = await evaluate(`window.__mapCheck.reached`)
+      results.push(['目的地までのルートが引ける', dest === '目的地　' + label && !!routed])
     }
   }
 
+  results.push(['確認終了までエラーが出ない', errors.length === 0])
   let ok = true
   for (const [name, pass] of results) {
     console.log((pass ? '○' : '×') + ' ' + name)

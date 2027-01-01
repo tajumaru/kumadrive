@@ -13,7 +13,7 @@
   7. 結果の大きさを表示する
 
 今の範囲と同じ数値で実行しても、city.js と terrain.js は変わらない（再実行に安全）。
-原点と換算は area_state.json にも build_city.py 等にもともとある値を使い、ここでは決めない。
+原点と換算は build_city.py と同じ固定値を使う。
 """
 
 import argparse
@@ -39,30 +39,11 @@ NODETOOLS = Path.home() / "workspace/tools/kumadrive-nodetools/node_modules"
 
 
 def fmt_num(v):
-    return str(int(v)) if float(v) == int(v) else str(round(float(v), 4))
+    return str(int(v)) if float(v) == int(v) else str(round(float(v), 7))
 
 
 def load_state():
-    if STATE_PATH.exists():
-        return json.loads(STATE_PATH.read_text(encoding="utf8"))
-    # 状態ファイルが無い時は、今のファイルから読み取って作る。
-    sys.path.insert(0, str(TOOLS))
-    from city_data import read_city
-
-    city = read_city(str(ROOT / "city.js"))
-    terrain_src = (TOOLS / "build_terrain.py").read_text(encoding="utf8")
-    m = re.search(r"range\((-?\d+),(-?\d+),60\)\] for n in range\((-?\d+),(-?\d+),60\)", terrain_src)
-    gx0, gx1, gn0, gn1 = (int(m.group(1)), int(m.group(2)) - 1, int(m.group(3)), int(m.group(4)) - 1)
-    readme = (ROOT / "README.md").read_text(encoding="utf8")
-    b = re.search(r"map\?bbox=([\d.]+),([\d.]+),([\d.]+),([\d.]+)", readme)
-    extent = city["bounds"]
-    return {
-        "bbox": [float(x) for x in b.groups()],
-        "extent": extent,
-        "old_extent": extent,
-        "counts": {k: len(city[k]) for k in ("roads", "signals", "buildings", "route3")},
-        "grid": {"x0": gx0, "x1": gx1, "n0": gn0, "n1": gn1},
-    }
+    return json.loads(STATE_PATH.read_text(encoding="utf8"))
 
 
 def save_state(state):
@@ -109,8 +90,8 @@ def fetch_osm(bbox):
         s = bbox[1]
         while s < bbox[3]:
             take(w, s, min(w + step, bbox[2]), min(s + step, bbox[3]))
-            s += step
-        w += step
+            s = round(s + step, 10)
+        w = round(w + step, 10)
     # 公式 API の返し方に合わせて、種類ごと・番号順に並べる（作り直しが毎回同じ結果になるように）。
     rank = {"node": 0, "way": 1, "relation": 2}
     root = ET.Element("osm", {"version": "0.6"})
@@ -150,6 +131,12 @@ def main():
     ap.add_argument("--osm", help="取得済みの OSM XML を使う（取得を省く）")
     args = ap.parse_args()
 
+    if args.label and (args.lon is None or args.lat is None):
+        ap.error("--label には --lon と --lat が必要です")
+    if args.osm:
+        args.osm = str(Path(args.osm).resolve())
+    if args.gml_dir:
+        args.gml_dir = str(Path(args.gml_dir).resolve())
     state = load_state()
     sys.path.insert(0, str(TOOLS))
     from city_data import read_city
@@ -192,6 +179,29 @@ def main():
     osm_path = args.osm or fetch_osm(bbox)
     print("地図データ:", Path(osm_path).stat().st_size, "バイト")
 
+    # 途中で失敗した範囲を次回「追加済み」と扱わない。
+    files = [STATE_PATH, TOOLS / "game.js"] + [
+        ROOT / name for name in ("city.js", "terrain.js", "index.html", "README.md",
+                                "three.min.js", "gyan-itte-gyan.html")
+    ]
+    before = {p: p.read_bytes() if p.exists() else None for p in files}
+    try:
+        build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path)
+    except BaseException:
+        for p, data in before.items():
+            if data is None:
+                p.unlink(missing_ok=True)
+            elif not p.exists() or p.read_bytes() != data:
+                p.write_bytes(data)
+        raise
+    finally:
+        if not args.osm:
+            os.unlink(osm_path)
+
+
+def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
+    from city_data import read_city
+
     # build_city.py が読む状態を先に書く。old は今の city.js の範囲、件数は今の件数。
     state.update(
         {"bbox": bbox, "extent": extent, "old_extent": cur_extent, "counts": cur_counts, "grid": grid}
@@ -215,13 +225,23 @@ def main():
     # 目的地の名前を地図の行き先一覧に足す（すでにある時はそのまま）。
     if args.label:
         src = (TOOLS / "game.js").read_text(encoding="utf8")
-        if args.label not in src:
-            at = src.index("const places=")
-            end = src.index("]]", at)
-            entry = ",[(%s-130.7130651)*93465,(%s-32.802176)*111195,'%s']" % (
+        label = json.dumps(args.label, ensure_ascii=False).replace("<", r"\u003c")
+        at = src.index("const places=")
+        end = src.index("\n for(const [e,b,label] of places)", at)
+        places = src[at:end].rstrip()
+        if not places.endswith("]]"):
+            raise ValueError("行き先一覧の末尾を確認できません")
+        end = at + len(places) - 1
+        names = set(re.findall(r",\s*'([^']*)'\]", places))
+        for ref in re.findall(r",\s*(\w+)(?:\.name)?\]", places):
+            match = re.search(r"const " + ref + r"=(?:\{name:)?'([^']*)'", src)
+            if match:
+                names.add(match.group(1))
+        if args.label not in names and label not in places:
+            entry = ",[(%s-130.7130651)*93465,(%s-32.802176)*111195,%s]" % (
                 fmt_num(args.lon),
                 fmt_num(args.lat),
-                args.label,
+                label,
             )
             (TOOLS / "game.js").write_text(src[:end] + entry + src[end:], encoding="utf8")
             print("行き先に足しました:", args.label)
@@ -248,9 +268,7 @@ def main():
 
     # 実物の主な要素が入っているかを照合する（入っていないものは次の便の候補）。
     print("実物との照合:")
-    subprocess.run([sys.executable, str(TOOLS / "check_realism.py"), osm_path], cwd=ROOT)
-    if not args.osm:
-        os.unlink(osm_path)
+    run([sys.executable, TOOLS / "check_realism.py", osm_path, "--report-only"], cwd=ROOT)
 
     # 次の実行に備えて、状態を「今の範囲＝古い範囲、件数＝今の件数」にそろえる。
     city = read_city(str(ROOT / "city.js"))

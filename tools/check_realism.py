@@ -9,6 +9,7 @@ OSM のデータから、市電の線路・鉄道（高架を含む）・川・�
 データ自体に無い要素（擁壁など）は、この照合では見つからない。
 """
 
+import argparse
 import json
 import math
 import sys
@@ -80,7 +81,13 @@ def main():
     sys.path.insert(0, str(TOOLS))
     from city_data import read_city
 
-    root = ET.parse(sys.argv[1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("osm")
+    parser.add_argument("--report-only", action="store_true")
+    args = parser.parse_args()
+    city = read_city(str(ROOT / "city.js"))
+    west, south, east, north = city["bounds"]
+    root = ET.parse(args.osm)
     nodes = {n.get("id"): xy(float(n.get("lon")), float(n.get("lat"))) for n in root.findall("node")}
     tram, rail, rivers, bridges, roads = {}, {}, {}, {}, {}
 
@@ -91,16 +98,16 @@ def main():
     for way in root.findall("way"):
         t = {e.get("k"): e.get("v") for e in way.findall("tag")}
         pts = [nodes[e.get("ref")] for e in way.findall("nd") if e.get("ref") in nodes]
-        if len(pts) < 2:
+        # OSM は範囲外まで続く線も丸ごと返す。
+        pts = [(x, y) for x, y in pts if west <= x <= east and south <= y <= north]
+        if not pts:
             continue
         name = t.get("name", "")
         if t.get("railway") == "tram":
             put(tram, name or "市電（名前なし）", pts)
         elif t.get("railway") == "rail":
             elevated = t.get("bridge") in ("yes", "viaduct") or (t.get("layer", "0").lstrip("-").isdigit() and int(t.get("layer", "0")) > 0)
-            slot = rail.setdefault(name or "鉄道（名前なし）", {"points": [], "elevated": False})
-            slot["points"].extend(pts)
-            slot["elevated"] = slot["elevated"] or elevated
+            put(rail, (name or "鉄道（名前なし）", elevated), pts)
         elif t.get("waterway") == "river" and name:
             put(rivers, name, pts)
         if t.get("bridge") in ("yes", "viaduct") and name:
@@ -112,13 +119,14 @@ def main():
                 label = ("国道" + ref + "号") if t.get("network", "").startswith("JP:national") or not name else name
             put(roads, label or ("道（ref " + ref + "）"), pts)
 
-    city = read_city(str(ROOT / "city.js"))
     game_roads = Segments()
     for row in city["roads"]:
         game_roads.add_line(list(zip(row[1::2], row[2::2])))
     game_tracks = Segments()
-    raw = json.loads((ROOT / "city.js").read_text(encoding="utf8").splitlines()[0].removeprefix("const city = ").removesuffix(";"))
-    for line in raw["tracks"]:
+    # game.js が city.tracks に追加する新町の上下線も含める。
+    source = (TOOLS / "game.js").read_text(encoding="utf8")
+    shinmachi, _ = json.JSONDecoder().raw_decode(source.split("const shinmachi=", 1)[1].lstrip())
+    for line in city["tracks"] + shinmachi:
         game_tracks.add_line([tuple(p) for p in line])
     terrain = json.loads((ROOT / "terrain.js").read_text(encoding="utf8").splitlines()[-1].removeprefix("const terrain = "))
     game_rivers = Segments()
@@ -129,8 +137,8 @@ def main():
     rows = []
     for name, s in sorted(tram.items()):
         rows.append(("市電", name, verdict(coverage(s["points"], game_tracks, 25))))
-    for name, s in sorted(rail.items()):
-        mark = "（高架あり）" if s["elevated"] else ""
+    for (name, elevated), s in sorted(rail.items()):
+        mark = "（高架・橋）" if elevated else "（その他）"
         rows.append(("鉄道", name + mark, verdict(coverage(s["points"], game_tracks, 25))))
     for name, s in sorted(rivers.items()):
         rows.append(("川", name, verdict(coverage(s["points"], game_rivers, 40))))
@@ -149,15 +157,15 @@ def main():
     for kind, name, v in rows:
         print(f"{kind}　{name}：{v}")
         if v != "入っている":
-            missing.append(f"{kind}「{name}」")
+            missing.append(f"{kind}「{name}」：{v}")
     print()
     if missing:
-        print("入っていない要素（次の便の候補）:")
+        print("未収録・一部収録の要素（次の便の候補）:")
         for m in missing:
             print(" -", m)
     else:
         print("入っていない要素はありません")
-    return 1 if missing else 0
+    return 1 if missing and not args.report_only else 0
 
 
 if __name__ == "__main__":
