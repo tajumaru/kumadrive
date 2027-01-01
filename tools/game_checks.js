@@ -2,6 +2,7 @@
 window.gameChecks = () => {
  const checks=[]
  const check=(name,pass)=>checks.push([name,!!pass])
+ check('歩行者は横断中の人を含めて300人',people.length===300)
  const a=-Math.atan2(21.8,65.8)
  check('公庫前の中央線',onPavement(-35.3,-93)&&!leftShoulder(-35.3,-93,a))
  const savedX=x,savedN=n

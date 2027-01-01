@@ -98,7 +98,7 @@
  }
  // 歩道の中心付近を指定。植え込みのない側で、交差点まで続く一区間を使う。
  const walkTargets=[
- [-1200,-893],[-1195,-789], // 熊本駅方向（駅前は地図の外）
+ [-1200,-893],[-1195,-789], // 熊本駅方向
  [-613,551],[-781,541],[-1043,402],[-1025,392], // 熊本城・二の丸
  [-746,-298],[-667,-285], // 辛島公園
  [-504,-142],[-249,40], // 下通
@@ -113,7 +113,12 @@
  [131,274,'student'],[201,252,'student'],[311,754,'student'],[195,569,'student']
  ]
  const walks=[]
- const downtown=[[-760,-185,14],[0,0,14]]
+ const downtown=[
+ [-760,-185,40],[0,0,34], // サクラマチ・水道町
+ [-410,-170,28],[-170,320,28], // 下通・上通
+ [-2295,-1312,40],[-134,-1882,12], // 熊本駅・南熊本駅
+ [4499,-2800,14],[-314,-746,10] // 健軍商店街・熊大病院
+ ]
 
  let medianCells
  function onMedian(X,N){
@@ -187,7 +192,7 @@
  const d=begin+length/2
  const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
  const target=walkTargets.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
- const area=downtown.find(([X,N,left])=>left&&Math.hypot(x-X,n-N)<190)
+ const area=downtown.find(([X,N,left])=>left&&Math.hypot(x-X,n-N)<320)
  if(side===1&&target)
  walks.push({kind:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
  else if(area&&s.r>=3&&!nearBuilding(x,n,.4)){
