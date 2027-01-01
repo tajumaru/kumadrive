@@ -146,7 +146,7 @@
   - 車とのるくまは `car-norukuma.js`、運転は `driving.js`。
   - 経路は `route.js`、音声案内は `voice.js`、全画面地図は `map.js`。
   - 一時停止・出発・パトカーは `pause-start-patrol.js`、徒歩とチャリチャリは `walking-cycling.js`、左上の地図は `radar.js`、毎回の画面更新は `frame.js`。
-- 作り直し：リポジトリの直下で `node tools/build_game.cjs`。必要な道具の版は固定（terser 5.51.4、three 0.160.0、esbuild 0.28.2、fflate 0.8.2）。これで `index.html` と単一ファイル `gyan-itte-gyan.html` ができる。
+- 作り直し：リポジトリの直下で `node tools/build_game.cjs`。必要な道具の版は固定（terser 5.51.4、three 0.188.0、esbuild 0.28.2、fflate 0.8.2）。これで `index.html` と単一ファイル `gyan-itte-gyan.html` ができる。
 - 単一ファイルには、街データ・地形・モデル・タイトル画像を全部埋め込む。ファイル1つで遊べるのが納品の形。
 - 通信なしで遊べるように、生成時に `city.json` を読み、圧縮した街データと展開処理を `index.html` と単一ファイルの両方に埋め込む。街データを更新したら両方を作り直す。
 - 両方とも道路と建物の整数を、行の長さ、道幅・高さ、始点、残りの座標差に分けて詰める。始点は前の行との差で、小さな値ほど短く記録する。負のゼロも区別する。信号の角度や地名などは元の表記で圧縮する。生成のたびに元の `city.json` と埋め込み用の街データをそれぞれ展開し、全項目を照合する。不一致なら生成を止める。

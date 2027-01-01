@@ -1,10 +1,14 @@
-// リポジトリの直下で npm install --no-save --package-lock=false terser@5.51.4 three@0.160.0 esbuild@0.28.2 fflate@0.8.2
+// リポジトリの直下で npm install --no-save --package-lock=false terser@5.51.4 three@0.188.0 esbuild@0.28.2 fflate@0.8.2
 // tools/game/*.js を編集後、node tools/build_game.cjs で再生成。
 const fs = require('node:fs')
 const { minify } = require('terser')
 const { buildSync } = require('esbuild')
 
 async function build() {
+  const threeDir = require("node:path").dirname(require.resolve("three"))
+  if (require(threeDir + "/../package.json").version !== "0.188.0") {
+    throw new Error("Three.js 0.188.0 が必要です。tools/build_game.cjs 冒頭の手順で入れ直してください")
+  }
   // 一つの game 関数を元の順に組み立てる。
   const source = [
     'startup.js',
