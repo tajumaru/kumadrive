@@ -1,6 +1,12 @@
 const $=id=>document.getElementById(id)
 game(city)
-function game(data){
+async function game(data){
+ const loading=$('loading')
+ function progress(percent){
+ loading.textContent='街を読み込み中　'+percent+'%'
+ return new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+ }
+ await progress(15)
  const T=THREE
  document.title=data.name+' | ギャン行ってギャン'
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,1100),renderer=new T.WebGLRenderer({antialias:true})
@@ -84,7 +90,16 @@ function game(data){
  }
  }
  const vertical=new T.Vector3(0,1,0)
+ // 道路や歩道は中心と寸法だけ先に記録し、近づいた区画から坂に合わせる。
+ const streets=new Map()
  function surface(p,a,w,h,d,c,geo){
+ if(baseTerrain||Math.max(w,d)>200)return buildSurface(p,a,w,h,d,c,geo)
+ const x=Math.floor(p.x/256)*256+128,n=Math.floor(-p.z/256)*256+128
+ const key=gridKey(x,n)
+ if(!streets.has(key))streets.set(key,{x,n,parts:[]})
+ streets.get(key).parts.push([p,a,w,h,d,c,geo])
+ }
+ function buildSurface(p,a,w,h,d,c,geo){
  const point=(x,z)=>new T.Vector3(x,h/2,z).applyAxisAngle(vertical,a).add(p)
  const ring=geo===joint?Array.from({length:12},(_,i)=>point(Math.sin(i*Math.PI/6)*w/2,Math.cos(i*Math.PI/6)*d/2)):
  [point(-w/2,-d/2),point(-w/2,d/2),point(w/2,d/2),point(w/2,-d/2)]
@@ -423,9 +438,23 @@ function game(data){
  }
  return false
  }
- // 東側は近くの街区だけ立体にする。輪郭は全域の駐車判定に残す。
+ // 一般の建物は近くの街区だけ立体にする。輪郭は全域の駐車判定に残す。
+ await progress(35)
  const districts=new Map()
  function updateDistricts(X,N){
+ for(const d of streets.values()){
+ const distance=Math.abs(X-d.x)+Math.abs(N-d.n)
+ if(distance<1150&&!d.meshes){
+ for(const part of d.parts)buildSurface(...part)
+ d.meshes=[...drawSurface(land,landMaterial),...drawSurface(roadTop,roadMaterial)]
+ }else if(distance>1400&&d.meshes){
+ for(const mesh of d.meshes){
+ scene.remove(mesh)
+ mesh.geometry.dispose()
+ }
+ d.meshes=null
+ }
+ }
  for(const d of districts.values()){
  const distance=Math.hypot(X-d.x,N-d.n)
  if(distance<680&&!d.mesh){
@@ -473,16 +502,9 @@ function game(data){
  for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
  face(0xe7ebed,...tri.map(i=>[ring[i],h]))
  }
- if(coords[0]>=1400){
- const x=Math.floor(coords[0]/200)*200+100,n=Math.floor(coords[1]/200)*200+100
- const key=gridKey(x,n)
- if(!districts.has(key))districts.set(key,{x,n,buildings:[]})
- districts.get(key).buildings.push(()=>{prepare();ordinary();roof()})
- continue
- }
- prepare()
  // PLATEAU 熊本市2022の東棟。地上輪郭を屋根まで保つ。
  if(coords[0]===-910.6&&coords[1]===-148.1){
+ prepare()
  const startVertex=vertices.length
  const glass=0x285772,ivory=0xfff4dc
  band(3.9,glass);band(4.6,ivory);band(5,0x548935)
@@ -536,6 +558,7 @@ function game(data){
  }
  // 電車通りに長い正面を向ける市役所。低層部の上に窓の連なる本庁舎を置く。
  if(coords[0]===-522.4&&coords[1]===87.9){
+ prepare()
  const hall=local([-470,123,.916],ground(-470,123)),stone=0xdedbd0,glass=0x35546a
  hall(0,5,0,106,14,43,stone,distant)
  for(const y of [3,8])hall(0,y,0,106.3,3.4,43.3,glass,distant)
@@ -588,11 +611,13 @@ function game(data){
  bottom=top
  }
  if(coords[0]===-1282.4&&coords[1]===-243.5){
+ prepare()
  namePanel(post.name,-1293.1,-266.55,Math.atan2(-46.1,-21.4),foundation,7,23,4)
  namePanel(post.name,-1280.55,-300.5,Math.atan2(-21.8,46.5),foundation,7,23,4)
  }
  const hospital=hospitals.find(([,e,b])=>coords[0]===e&&coords[1]===b)
  if(hospital){
+ prepare()
  // 福田病院の南棟は道と平行なので、西から見える袖看板も付ける。
  if(coords[0]===-1323.1){
  local([-1337,-249.9,0],foundation)(0,9.2,.45,.28,1,.95,0x697987)
@@ -616,6 +641,7 @@ function game(data){
  namePanel(hospital[0].name,x,n,a,foundation,6.4,hospital[0]===center?29:19,3.6)
  }
  }else if(coords[0]===-18.1&&coords[1]===-89.8){
+ prepare()
  // 熊本支店。西の道路沿いの辺を基準に窓と看板を配置。
  const [e,b,E,B]=coords,a=Math.atan2(B-b,E-e),x=(e+E)/2,n=(b+B)/2
  const front=local([x,n,a],foundation),stone=0xb4a38c,glass=0x294861,bronze=0x655546
@@ -647,6 +673,7 @@ function game(data){
  front(0,6,3,.3,1.25,6,bronze)
  for(const side of [-1,1])panel(a+side*Math.PI/2,3,6,6,1.25)
  }else if(tsuruya){
+ prepare()
  const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
  const front=local([x,n,Math.atan2(dn,dx)],foundation),w=Math.hypot(dx,dn)
  const ivory=0xf4e7ce,stone=0xd0b69b,glass=0x284054
@@ -667,7 +694,11 @@ function game(data){
  front(18,h+3,13,30,7,22,ivory)
  front(18,h+7,13,31,1,23,stone)
  }else{
- ordinary()
+ const x=Math.floor(coords[0]/200)*200+100,n=Math.floor(coords[1]/200)*200+100
+ const key=gridKey(x,n)
+ if(!districts.has(key))districts.set(key,{x,n,buildings:[]})
+ districts.get(key).buildings.push(()=>{prepare();ordinary();roof()})
+ continue
  }
  roof()
  }
@@ -732,7 +763,7 @@ function game(data){
  }
  }
  }
- const railBeds=rails.map(b=>({...b,r:1.65}))
+ const railBeds=indexStreets(rails.map(b=>({...b,r:1.65})))
  // 白線の長方形と別の道・線路が重なるか、街を作る時だけ調べる。
  function overlaps(s,d,halfWidth,halfLength,b){
  const dx=b.x-s.x-s.ux*d,dn=b.n-s.n-s.un*d
@@ -746,14 +777,18 @@ function game(data){
  function blockedMark(s,d,w,h,crossing=false){
  const point={x:s.x+d*s.ux,n:s.n+d*s.un,len:0,ux:0,un:0}
  return nearbySegments(streetCells,point,w+h).some(b=>Math.abs(s.ux*b.un-s.un*b.ux)>.15&&overlaps(s,d,w,h,b))||
- !crossing&&railBeds.some(b=>overlaps(s,d,w,h,b))
+ !crossing&&nearbySegments(railBeds,point,w+h).some(b=>overlaps(s,d,w,h,b))
  }
  // 信号の横位置はゲームの道幅に合わせ、灯火だけ色を更新する。
  // 洗馬橋南側（OSM 1522316143）。東と南からの進入。
+ await progress(65)
  const signals=data.signals.concat([[-1201.8,-353.9,1.5188,8],[-1201.8,-353.9,-.0584,5]])
  const bulbs=new T.InstancedMesh(new T.CircleGeometry(.30,16),new T.MeshBasicMaterial(),signals.length*3)
  const lit=[0x00ffac,0xffda00,0xff2424].map(c=>new T.Color(c)),dark=new T.Color(0x586471)
 
+ const housings=new T.InstancedMesh(cube,new T.MeshLambertMaterial({color:0x202c38}),signals.length)
+ housings.frustumCulled=bulbs.frustumCulled=false
+ scene.add(housings)
  const signalHeads=[]
  const paint=[]
  const stops=signals.map(([x,n,a,w],i)=>{
@@ -794,7 +829,7 @@ function game(data){
  // 分離した上下線の間も、並行する市電の軌道敷まで白線を続ける。
  function stripe(side){
  const X=x-ux*z+un*side,N=n-un*z-ux*side
- const onTrack=railBeds.some(b=>Math.abs(ux*b.ux+un*b.un)>.94&&distanceSquared(b,X,N)<2.05**2)
+ const onTrack=rails.some(b=>Math.abs(ux*b.ux+un*b.un)>.94&&distanceSquared(b,X,N)<2.05**2)
  if(Math.abs(side)>r&&!onTrack)return false
  put(side,.105,z,.52,.035,3,0xfafafa)
  return true
@@ -814,21 +849,20 @@ function game(data){
  distance++
  }while(signalHeads.some(h=>Math.hypot(h.X-X,h.N-N)<3.5))
  signalHeads.push({X,N})
- const base=ground(X,N),head=local([X,N,a],base)
- head(0,5.7,0,2.12,.74,.16,0x202c38)
- for(let j=0;j<3;j++){
- const p=new T.Vector3(X,5.7+base,-N)
- bulbs.setMatrixAt(i*3+j,new T.Matrix4().makeRotationY(a).setPosition(p).multiply(new T.Matrix4().makeTranslation((j-1)*.68,0,.09)))
- }
+ const pose=new T.Matrix4().makeRotationY(a).setPosition(X,5.7+ground(X,N),-N)
+ stop.size=-1
+ stop.pose=pose
  // 水道町の東西方向は赤の残り4秒から始める。
  const offset=(Math.round(x/50)*5+Math.round(n/50)*3+(Math.abs(ux)<.7?10:0)+210-4)%21
  return {...stop,offset}
  })
+ const paintCells=indexStreets(paint)
  for(const s of roads){
  if(s.r<3)continue
+ const markings=nearbySegments(paintCells,s,2)
  const put=local([s.x,s.n,s.angle])
  for(let z=2;z<s.len-1.35;z+=7)
- if(!blockedMark(s,z,.07,1.35)&&!paint.some(b=>overlaps(s,z,.07,1.35,b)))
+ if(!blockedMark(s,z,.07,1.35)&&!markings.some(b=>overlaps(s,z,.07,1.35,b)))
  put(0,.009,-z,.14,.015,2.7,0xfff7de)
  }
  scene.add(bulbs)
@@ -954,6 +988,7 @@ function game(data){
  let elapsed,notice,score
  function updateSignals(dt,previous){
  elapsed+=dt
+ const angle=walking?heading:yaw,fx=-Math.sin(angle),fn=Math.cos(angle)
  stops.forEach((stop,i)=>{
  const t=(elapsed+stop.offset)%21
  const phase=t<10?0:t<13?1:2
@@ -969,7 +1004,17 @@ function game(data){
 
  const forward=(p)=> (p.x-stop.x)*stop.ux+(p.n-stop.n)*stop.un+stop.line
  const side=(nose.x-stop.x)*stop.un-(nose.n-stop.n)*stop.ux
- const aligned=-Math.sin(yaw)*stop.ux+Math.cos(yaw)*stop.un>.65
+ // 従来の減点境界から正面に向けて滑らかに拡大。筐体と灯火は一緒に消す。
+ const dot=fx*stop.ux+fn*stop.un
+ const aligned=dot>.65
+ const size=T.MathUtils.smoothstep(dot,.65,.81)
+ if(stop.size!==size){
+ stop.size=size
+ const pose=stop.pose.clone().scale(new T.Vector3(size,size,size))
+ housings.setMatrixAt(i,pose.clone().scale(new T.Vector3(2.12,.74,.16)))
+ for(let j=0;j<3;j++)bulbs.setMatrixAt(i*3+j,pose.clone().multiply(new T.Matrix4().makeTranslation((j-1)*.68,0,.09)))
+ housings.instanceMatrix.needsUpdate=bulbs.instanceMatrix.needsUpdate=true
+ }
  if(v>0&&aligned&&phase===2&&forward(previous)<=0&&forward(nose)>0&&Math.abs(side)<=stop.r){
  score-=10;notice=elapsed+1.6
  $('score').textContent=score+'点'
@@ -1203,15 +1248,19 @@ function game(data){
  grain.magFilter=T.LinearFilter
  grain.needsUpdate=true
  function drawSurface(tiles,material){
+ const meshes=[]
  for(const batch of tiles.values()){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(batch.points,3))
  g.setAttribute('color',new T.Float32BufferAttribute(batch.colors,3))
  g.computeVertexNormals()
- scene.add(new T.Mesh(g,material))
+ const mesh=new T.Mesh(g,material)
+ scene.add(mesh)
+ meshes.push(mesh)
  batch.points.length=batch.colors.length=0
  }
  tiles.clear()
+ return meshes
  }
  // JR豊肥本線（OSM way 342134263, 1351520735）。桁下は道路上で約6m。
  const viaduct=[[1314.91,-845.87],[1283.15,-874.35],[1262.18,-896.21],[1214.52,-946.47],[1141.87,-1025.52]]
@@ -1310,7 +1359,8 @@ function game(data){
  put(-2.65,1.35,-3.4,.13,2.7,.13,0x566171)
  for(const angle of [a,a+Math.PI])namePanel('P',X,N,angle,base,2.85,1.45,1.65,true)
  }
- drawSurface(land,new T.MeshLambertMaterial({vertexColors:true,clippingPlanes:edges}))
+ const landMaterial=new T.MeshLambertMaterial({vertexColors:true,clippingPlanes:edges})
+ drawSurface(land,landMaterial)
  const roadMaterial=new T.MeshLambertMaterial({vertexColors:true,map:grain,clippingPlanes:edges})
  // 道の向きや長さによらず、交差点でも同じ位置に同じ粒を描く。
  roadMaterial.onBeforeCompile=shader=>{
@@ -1322,9 +1372,19 @@ function game(data){
  drawSurface(roadTop,roadMaterial)
  for(const [g,items] of batches){
  const material=new T.MeshLambertMaterial({fog:g===cube||g===leaf})
- const mesh=new T.InstancedMesh(g,material,items.length)
- items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
+ // 街路の部品も区画に分け、視界に入る区画だけ描く。
+ const cells=new Map()
+ for(const item of items){
+ const e=item[0].elements,key=gridKey(Math.floor(e[12]/240),Math.floor(e[14]/240))
+ if(!cells.has(key))cells.set(key,[])
+ cells.get(key).push(item)
  }
+ for(const group of cells.values()){
+ const mesh=new T.InstancedMesh(g,material,group.length)
+ group.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
+ }
+ }
+ batches.clear()
  const tramBodies=[]
  // 車と市電それぞれの前後・左右の軸に投影し、四隅の接触も調べる。
  function touchesTram(b){
@@ -1477,42 +1537,33 @@ for(const k of [-1,1]){
 }
 walker.visible=false
 scene.add(walker)
-// このGLB専用。変換のない1メッシュ、連続した座標・法線と16ビットの頂点番号。
+let mixer,stride,breath
 async function loadNorukuma(){
- const response=await fetch('models/norukuma.glb')
- if(!response.ok)throw Error('norukuma.glb')
- const bytes=await response.arrayBuffer(),view=new DataView(bytes)
- const uint=offset=>view.getUint32(offset,true)
- const end=20+uint(12),bin=end+8
- if(uint(0)!==0x46546c67||uint(4)!==2||uint(8)!==bytes.byteLength||
-    uint(16)!==0x4e4f534a||uint(end+4)!==0x004e4942||bin+uint(end)!==bytes.byteLength)throw Error('GLB')
- const gltf=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,end-20)))
- function attribute(id,index=false){
- const a=gltf.accessors[id],block=gltf.bufferViews[a.bufferView]
- const ArrayType=index?Uint16Array:Float32Array,size=index?1:3
- if(a.componentType!==(index?5123:5126)||a.type!==(index?'SCALAR':'VEC3')||
-    block.byteStride||!a.count||block.byteLength!==a.count*size*ArrayType.BYTES_PER_ELEMENT)throw Error('accessor')
- return new T.BufferAttribute(new ArrayType(bytes,bin+(block.byteOffset||0),a.count*size),size)
- }
- const model=new T.Group()
- for(const part of gltf.meshes[0].primitives){
- const geometry=new T.BufferGeometry()
- geometry.setAttribute('position',attribute(part.attributes.POSITION))
- geometry.setAttribute('normal',attribute(part.attributes.NORMAL))
- geometry.setIndex(attribute(part.indices,true))
- const rgb=gltf.materials[part.material].pbrMetallicRoughness.baseColorFactor
- const color=new T.Color().fromArray(rgb)
- model.add(new T.Mesh(geometry,new T.MeshLambertMaterial({color,side:T.DoubleSide})))
- }
- if(!model.children.length)throw Error('mesh')
- model.rotation.y=Math.PI
- const seated=model.clone()
+ const loader=new T.GLTFLoader()
+ const source='models/norukuma.glb'
+ const {scene:model,animations}=await (typeof source==='string'?loader.loadAsync(source):loader.parseAsync(source,''))
+ model.updateMatrixWorld(true)
+ const seated=new T.Group()
+ model.traverse(part=>{
+ if(!part.isMesh)return
+ const material=new T.MeshLambertMaterial({color:part.material.color,side:T.DoubleSide})
+ part.material=material
+ // 車内は同じ形のまま、骨を動かさずに使う。
+ const fixed=new T.Mesh(part.geometry,material)
+ fixed.applyMatrix4(part.matrixWorld)
+ seated.add(fixed)
+ })
+ model.rotation.y=seated.rotation.y=Math.PI
  seated.position.set(0,.32,.65)
- // 両方そろうまで従来の姿で遊べるようにする。
+ mixer=new T.AnimationMixer(model)
+ stride=mixer.clipAction(T.AnimationClip.findByName(animations,'Walk')).play()
+ breath=mixer.clipAction(T.AnimationClip.findByName(animations,'Idle')).play()
+ stride.weight=0
  driver.clear().add(seated)
  walker.clear().add(model)
 }
-loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',error))
+await progress(85)
+await loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',error))
 {const wheel=new T.Mesh(new T.TorusGeometry(.16,.03,10,24),new T.MeshLambertMaterial({color:0x22262b}));wheel.position.set(0,.88,-.08);wheel.rotation.x=1.05;car.add(wheel)}
  const held=new Set(),pressed=k=>held.has(k)
  const drive=$('drive'),lever=$('lever')
@@ -2353,8 +2404,13 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  $('result').hidden=true
  document.querySelector('footer').style.display=''
  for(const move of trams)move(0,true)
+ updateDistricts(x,n)
  last=performance.now()
  requestAnimationFrame(frame)
+ if(loading.isConnected){
+ loading.textContent='街を読み込み中　100%'
+ requestAnimationFrame(()=>loading.remove())
+ }
  }
  $('restart').onclick=restart
  let crash=''
@@ -2467,7 +2523,14 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  if(canWalk(X,wn)){wx=X;lift=walkSurface(wx,wn)}
  if(canWalk(wx,N)){wn=N;lift=walkSurface(wx,wn)}
  }
- const bob=(wx!==oldX||wn!==oldN) ? .035*Math.sin(elapsed*10):0
+ if(stride&&dt>0){
+ const speed=Math.hypot(wx-oldX,wn-oldN)/dt
+ stride.timeScale=speed/1.6
+ stride.weight=T.MathUtils.damp(stride.weight,speed>.01?1:0,16,dt)
+ breath.weight=1-stride.weight
+ mixer.update(dt)
+ }
+ const bob=!stride&&(wx!==oldX||wn!==oldN) ? .035*Math.sin(elapsed*10):0
  place(walker,wx,wn,heading,.35,lift+.07+bob)
  const ux=-Math.sin(heading),un=Math.cos(heading)
  let back=cam.aspect>1?3.3:3.7
@@ -2541,10 +2604,10 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  requestAnimationFrame(frame)
  if(walking){
  for(const move of trams)move(dt)
+ walk(dt)
  updateSignals(dt,nose)
  updatePeople()
  updateParking()
- walk(dt)
  renderer.render(scene,cam)
  return
  }
@@ -2626,5 +2689,6 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(!randomStart&&departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?'路肩で減速中':arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
  renderer.render(scene,cam)
  }
+ await progress(95)
  restart()
 }

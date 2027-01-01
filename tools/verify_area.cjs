@@ -45,9 +45,7 @@ function photoPage() {
   return html.replace('antialias:true', 'antialias:false')
     .replaceAll('requestAnimationFrame(frame)', 'void 0')
     .replace(marker, `
-    // 大量に並ぶ街路の部品は、撮影地点の周囲だけを描く。
-    const groups = scene.children.filter(m=>m.isInstancedMesh &&
-      batches.get(m.geometry)?.length===m.count && m.material!==fabric)
+    // 街路の部品はゲーム側で区画ごとに表示を絞る。
     cam.far=350
     window.__photo = async point => {
       if(point.x<west || point.x>east || point.n<south || point.n>north)
@@ -58,19 +56,6 @@ function photoPage() {
       n=point.n
       yaw=-point.heading*Math.PI/180
       nose=front()
-      for(const mesh of groups){
-        let count=0
-        for(const [matrix,color] of batches.get(mesh.geometry)){
-          const pos=matrix.elements
-          if(Math.abs(pos[12]-x)>400 || Math.abs(pos[14]+n)>400) continue
-          mesh.setMatrixAt(count,matrix)
-          mesh.setColorAt(count++,color)
-        }
-        mesh.count=count
-        mesh.instanceMatrix.needsUpdate=true
-        mesh.instanceColor.needsUpdate=true
-        mesh.frustumCulled=false
-      }
       frame(performance.now())
       if(point.map){streetMap.showModal();drawMap()}
       await new Promise(requestAnimationFrame)
