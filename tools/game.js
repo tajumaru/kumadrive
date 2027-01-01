@@ -1260,6 +1260,42 @@ for(const k of [-1,1]){
 }
 walker.visible=false
 scene.add(walker)
+// このGLB専用。変換のない1メッシュ、連続した座標・法線と16ビットの頂点番号。
+async function loadNorukuma(){
+ const response=await fetch('models/norukuma.glb')
+ if(!response.ok)throw Error('norukuma.glb')
+ const bytes=await response.arrayBuffer(),view=new DataView(bytes)
+ const uint=offset=>view.getUint32(offset,true)
+ const end=20+uint(12),bin=end+8
+ if(uint(0)!==0x46546c67||uint(4)!==2||uint(8)!==bytes.byteLength||
+    uint(16)!==0x4e4f534a||uint(end+4)!==0x004e4942||bin+uint(end)!==bytes.byteLength)throw Error('GLB')
+ const gltf=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,end-20)))
+ function attribute(id,index=false){
+ const a=gltf.accessors[id],block=gltf.bufferViews[a.bufferView]
+ const ArrayType=index?Uint16Array:Float32Array,size=index?1:3
+ if(a.componentType!==(index?5123:5126)||a.type!==(index?'SCALAR':'VEC3')||
+    block.byteStride||!a.count||block.byteLength!==a.count*size*ArrayType.BYTES_PER_ELEMENT)throw Error('accessor')
+ return new T.BufferAttribute(new ArrayType(bytes,bin+(block.byteOffset||0),a.count*size),size)
+ }
+ const model=new T.Group()
+ for(const part of gltf.meshes[0].primitives){
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',attribute(part.attributes.POSITION))
+ geometry.setAttribute('normal',attribute(part.attributes.NORMAL))
+ geometry.setIndex(attribute(part.indices,true))
+ const rgb=gltf.materials[part.material].pbrMetallicRoughness.baseColorFactor
+ const color=new T.Color().fromArray(rgb)
+ model.add(new T.Mesh(geometry,new T.MeshLambertMaterial({color,side:T.DoubleSide})))
+ }
+ if(!model.children.length)throw Error('mesh')
+ model.rotation.y=Math.PI
+ const seated=model.clone()
+ seated.position.set(0,.32,.65)
+ // 両方そろうまで従来の姿で遊べるようにする。
+ driver.clear().add(seated)
+ walker.clear().add(model)
+}
+loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',error))
 {const wheel=new T.Mesh(new T.TorusGeometry(.16,.03,10,24),new T.MeshLambertMaterial({color:0x22262b}));wheel.position.set(0,.88,-.08);wheel.rotation.x=1.05;car.add(wheel)}
  const held=new Set(),pressed=k=>held.has(k)
  const drive=$('drive'),lever=$('lever')
