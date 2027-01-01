@@ -1,3 +1,9 @@
+ let cockpit=false
+ function toggleView(){
+ cockpit=!cockpit
+ $('viewMode').textContent=cockpit?'後方視点に切り替え':'運転席に切り替え'
+ }
+ $('viewMode').onclick=()=>{toggleView();$('resume').click()}
  function frame(now){
  updateDistricts(walking?wx:x,walking?wn:n)
  showPorts(walking?wx:x,walking?wn:n)
@@ -16,6 +22,9 @@
  return
  }
  requestAnimationFrame(frame)
+ const inside=cockpit&&!walking&&!borrowed
+ car.visible=!inside
+ $('cabin').hidden=!inside
  if(walking){
  for(const move of trams)move(dt)
  walk(dt)
@@ -103,6 +112,16 @@
  lamps.forEach(l=>l.material.emissive.set(power<0?0xff3030:0x990000))
  // 速度に合わせて視野を広げ、路面と沿道の物が手前を流れるよう車に少し寄る。
  const pace=Math.min(1,Math.abs(v)/referenceSpeed),wide=cam.aspect>1
+ if(inside){
+ // 座ったのるくまの目の高さ。車体の傾きに合わせて坂を見る。
+ cam.position.set(0,1.11,0).applyQuaternion(car.quaternion).add(car.position)
+ cam.quaternion.copy(car.quaternion)
+ cam.rotateX(-.09)
+ cam.fov=(wide?60:72)+pace*5
+ cam.updateProjectionMatrix()
+ $('rim').style.transform='rotate('+(steer*52)+'deg)'
+ $('dial').textContent=Math.round(Math.abs(v)*3.6)
+ }else{
  const back=borrowed?4.3:(wide?8:9.5)-pace*.85
 
  // 視線は勾配の一部だけを追い、上りと下りの違いを残す。
@@ -116,6 +135,7 @@
  else cam.lookAt(x+ux*8,eye(8)+(wide?.27:.6),-n-un*8)
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 
+ }
  if(!patrol.parent)guide()
  $('speed').textContent=Math.round(Math.abs(v)*3.6)
  $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?'赤信号 −10':borrowed?(nearPort(x,n)&&v?'止まって返却':boundaryMessage):elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(!randomStart&&departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?(leftShoulder(x,n,yaw)?'路肩で減速中':'車道外で減速中'):arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
