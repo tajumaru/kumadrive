@@ -6,21 +6,10 @@ from pathlib import Path
 
 # 道路の幅、建物の高さは先頭に一つ。公園と商店街は座標だけ。
 START = {"roads": 1, "buildings": 1, "parks": 0, "malls": 0}
-DECODER = """
-for(const key of ["roads","buildings","parks","malls"]){
- const start=key==="roads"||key==="buildings"?1:0
- for(const row of city[key]){
-  for(let i=start;i<row.length;i++)
-   row[i]=row[i]===null?-0:row[i]+(i<start+2?0:row[i-2])
-  for(let i=0;i<row.length;i++)row[i]=row[i]===null?-0:row[i]/10
- }
-}
-"""
 
 
-def read_city(path="city.js"):
-    line = Path(path).read_text(encoding="utf8").splitlines()[0]
-    data = json.loads(line.removeprefix("const city = ").removesuffix(";"))
+def read_city(path="city.json"):
+    data = json.loads(Path(path).read_text(encoding="utf8"))
     for key, start in START.items():
         for row in data[key]:
             for i, value in enumerate(row):
@@ -42,9 +31,9 @@ def pack(row, start):
             yield units[i] - (units[i - 2] if i >= start + 2 else 0)
 
 
-def write_city(data, path="city.js"):
+def write_city(data, path="city.json"):
     packed = data.copy()
     for key, start in START.items():
         packed[key] = [list(pack(row, start)) for row in data[key]]
     payload = json.dumps(packed, ensure_ascii=False, separators=(",", ":"))
-    Path(path).write_text("const city = " + payload + ";" + DECODER, encoding="utf8")
+    Path(path).write_text(payload + "\n", encoding="utf8")

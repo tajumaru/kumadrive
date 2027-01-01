@@ -17,13 +17,15 @@
 
 [国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、従来の1,581棟を残しています。西側の追加分は配布休止のため、OpenStreetMap の建物の輪郭を使い、大きい順に300棟を追加しました。高さの記録がない場合は階数か面積から概算しています。慈恵病院は輪郭を簡略化せず、高さは仮に12mとしました。健軍方面も配布休止のため OpenStreetMap の輪郭を面積の大きい順に3,000棟使い、幅の記録がない道は道路の種類ごとの幅を上限としました。v61では新水前寺付近から東の範囲に、OpenStreetMap の輪郭からさらに26,031棟を追加しました。歩行者は歩道と横断歩道に計55人です。
 
-新水前寺から東の建物を補い、全域の目印を更新する場合は、同梱の city.js を残し、上記範囲の OSM XML を用意します。取得件数の上限を超える場合は、境界が重なるように分割して取得し、種類ごとに同じ ID を一つにまとめます。Python 3 と Shapely 2 で次のコマンドを実行します。
+街データ（`city.json`）を更新したら、`node tools/build_game.cjs` で `index.html` と単一ファイルに反映します。
+
+新水前寺から東の建物を補い、全域の目印を更新する場合は、同梱の city.json を残し、上記範囲の OSM XML を用意します。取得件数の上限を超える場合は、境界が重なるように分割して取得し、種類ごとに同じ ID を一つにまとめます。Python 3 と Shapely 2 で次のコマンドを実行します。
 
 ```sh
 python3 tools/build_city.py map.osm --east
 ```
 
-描画には同梱の [Three.js](THREE-LICENSE.txt) を、単一ファイルの展開には [fflate](FFLATE-LICENSE.txt) を使用します。
+描画には同梱の [Three.js](THREE-LICENSE.txt) を、街データなどの展開には [fflate](FFLATE-LICENSE.txt) を使用します。
 
 ## 地形と川
 

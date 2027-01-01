@@ -4,7 +4,7 @@
   python3 tools/check_realism.py 地図データ.osm
 
 OSM のデータから、市電の線路・鉄道（高架を含む）・川・橋・国道県道を一覧にし、
-ゲーム側のデータ（city.js / terrain.js）と突き合わせて、
+ゲーム側のデータ（city.json / terrain.js）と突き合わせて、
 入っていないものを最後にまとめて出す。
 データ自体に無い要素（擁壁など）は、この照合では見つからない。
 """
@@ -85,7 +85,7 @@ def main():
     parser.add_argument("osm")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args()
-    city = read_city(str(ROOT / "city.js"))
+    city = read_city(str(ROOT / "city.json"))
     west, south, east, north = city["bounds"]
     root = ET.parse(args.osm)
     nodes = {n.get("id"): xy(float(n.get("lon")), float(n.get("lat"))) for n in root.findall("node")}

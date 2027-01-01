@@ -6,13 +6,13 @@
 やること:
   1. OSM の地図データを公式 API から取る
   2. tools/area_state.json の範囲を新しい範囲に広げる（狭めることはしない）
-  3. build_city.py で city.js を作り直す（今ある部分はそのまま、外側だけ追加）
+  3. build_city.py で city.json を作り直す（今ある部分はそのまま、外側だけ追加）
   4. build_terrain.py で terrain.js を作り直す（格子は必要なら広げる）
   5. README の範囲 URL を更新する
   6. build_game.cjs で単一ファイルを作る
   7. 結果の大きさを表示する
 
-今の範囲と同じ数値で実行しても、city.js と terrain.js は変わらない（再実行に安全）。
+今の範囲と同じ数値で実行しても、city.json と terrain.js は変わらない（再実行に安全）。
 原点と換算は build_city.py と同じ固定値を使う。
 """
 
@@ -141,8 +141,8 @@ def main():
     sys.path.insert(0, str(TOOLS))
     from city_data import read_city
 
-    # 今の city.js が実際に持っている範囲と件数を正とする（再実行で壊れないため）。
-    city = read_city(str(ROOT / "city.js"))
+    # 今の city.json が実際に持っている範囲と件数を正とする（再実行で壊れないため）。
+    city = read_city(str(ROOT / "city.json"))
     cur_extent = city["bounds"]
     cur_counts = {k: len(city[k]) for k in ("roads", "signals", "buildings", "route3")}
 
@@ -181,7 +181,7 @@ def main():
 
     # 途中で失敗した範囲を次回「追加済み」と扱わない。
     files = [STATE_PATH, TOOLS / "game.js"] + [
-        ROOT / name for name in ("city.js", "terrain.js", "index.html", "README.md",
+        ROOT / name for name in ("city.json", "terrain.js", "index.html", "README.md",
                                 "three.min.js", "gyan-itte-gyan.html")
     ]
     before = {p: p.read_bytes() if p.exists() else None for p in files}
@@ -202,7 +202,7 @@ def main():
 def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
     from city_data import read_city
 
-    # build_city.py が読む状態を先に書く。old は今の city.js の範囲、件数は今の件数。
+    # build_city.py が読む状態を先に書く。old は今の city.json の範囲、件数は今の件数。
     state.update(
         {"bbox": bbox, "extent": extent, "old_extent": cur_extent, "counts": cur_counts, "grid": grid}
     )
@@ -210,15 +210,15 @@ def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
 
     import hashlib
 
-    city_hash_before = hashlib.md5((ROOT / "city.js").read_bytes()).hexdigest()
+    city_hash_before = hashlib.md5((ROOT / "city.json").read_bytes()).hexdigest()
     cmd = [city_python(), TOOLS / "build_city.py", osm_path]
     if args.gml_dir:
         cmd.append(args.gml_dir)
     run(cmd, cwd=ROOT)
     if extent == cur_extent:
-        city_hash_after = hashlib.md5((ROOT / "city.js").read_bytes()).hexdigest()
+        city_hash_after = hashlib.md5((ROOT / "city.json").read_bytes()).hexdigest()
         if city_hash_after != city_hash_before:
-            print("警告: 範囲が広がっていないのに city.js が変わりました", file=sys.stderr)
+            print("警告: 範囲が広がっていないのに city.json が変わりました", file=sys.stderr)
     with open(ROOT / "terrain.js", "w", encoding="utf8") as out:
         run([sys.executable, TOOLS / "build_terrain.py", osm_path], cwd=ROOT, stdout=out)
 
@@ -271,7 +271,7 @@ def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
     run([sys.executable, TOOLS / "check_realism.py", osm_path, "--report-only"], cwd=ROOT)
 
     # 次の実行に備えて、状態を「今の範囲＝古い範囲、件数＝今の件数」にそろえる。
-    city = read_city(str(ROOT / "city.js"))
+    city = read_city(str(ROOT / "city.json"))
     state.update(
         {
             "old_extent": state["extent"],
@@ -284,7 +284,7 @@ def build(args, state, bbox, extent, cur_extent, cur_counts, grid, osm_path):
     rows = (grid["n1"] - grid["n0"]) // 60 + 1
     print("範囲（経緯度）:", ",".join(fmt_num(v) for v in bbox))
     print("格子:", cols, "列 ×", rows, "行")
-    for name in ("city.js", "terrain.js", "index.html", "gyan-itte-gyan.html"):
+    for name in ("city.json", "terrain.js", "index.html", "gyan-itte-gyan.html"):
         p = ROOT / name
         if p.exists():
             print(name, p.stat().st_size, "バイト")

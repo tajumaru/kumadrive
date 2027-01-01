@@ -25,7 +25,6 @@ async function build() {
   const page = html.replace(/<(?:div|dialog) id="loading"[\s\S]*?(?=<script src="three.min.js">)/, () => splash)
     .replace(/<script>[\s\S]*?<\/script>/,
     () => '<script>' + code + '</script>')
-  fs.writeFileSync('index.html', page)
 
   const model = 'models/norukuma.glb'
   function unpack(bytes) {
@@ -79,19 +78,27 @@ async function build() {
     }
     return rows
   }
-  const original = fs.readFileSync('city.js', 'utf8')
-  const city = original.replace(/^const city = (.*);/m, (_, json) => {
-    const { roads, buildings, ...rest } = JSON.parse(json)
-    return `const city = JSON.parse(new TextDecoder().decode(${unpack(JSON.stringify(rest))}));
+  const original = JSON.parse(fs.readFileSync('city.json', 'utf8'))
+  const { roads, buildings, ...rest } = original
+  const decoder = `
+for(const key of ["roads","buildings","parks","malls"]){
+ const start=key==="roads"||key==="buildings"?1:0
+ for(const row of city[key]){
+  for(let i=start;i<row.length;i++)
+   row[i]=row[i]===null?-0:row[i]+(i<start+2?0:row[i-2])
+  for(let i=0;i<row.length;i++)row[i]=row[i]===null?-0:row[i]/10
+ }
+}
+`
+  const city = `const city = JSON.parse(new TextDecoder().decode(${unpack(JSON.stringify(rest))}));
       ${rowsFrom}
       city.roads=rowsFrom(${unpack(pack(roads))});
-      city.buildings=rowsFrom(${unpack(pack(buildings))});`
-  })
+      city.buildings=rowsFrom(${unpack(pack(buildings))});${decoder}`
   // ゲームと同じ展開コードを実行し、負のゼロも含めて照合する。
   function expand(script) {
     return Function('THREE', script + '\nreturn city')(require('fflate'))
   }
-  require('node:assert/strict').deepStrictEqual(expand(city), expand(original))
+  require('node:assert/strict').deepStrictEqual(expand(city), Function('city', decoder + 'return city')(original))
   console.log('街データの展開結果が全項目一致しました')
   // 単一版だけ変数名を短縮し、標高も街と同じ方法で格納して絵の分を抑える。
   const compact = await minify(source, { compress: false, format: { quote_style: 3 } })
@@ -99,11 +106,15 @@ async function build() {
     JSON.parse(json)
     return `const terrain = JSON.parse(new TextDecoder().decode(${unpack(json)}))`
   })
+  const cityTag = /<script id="city">[\s\S]*?<\/script>/
+  if (!cityTag.test(page)) throw new Error('街データの埋め込み先がありません')
+  fs.writeFileSync('index.html', page.replace(cityTag, () => `<script id="city">${city}</script>`))
   const standalone = page.replace(code, () => compact.code)
+    .replace(cityTag, () => `<script>${city}</script>`)
     .replace('src="title.webp"', `src="data:image/webp;base64,${fs.readFileSync('title.webp').toString('base64')}"`)
     .replace(`'${model}'`, embedded).replace(
-    /<script src="(three\.min|terrain|city)\.js"><\/script>/g,
-    (_, name) => '<script>' + (name === 'city' ? city : name === 'terrain' ? terrain : fs.readFileSync(name + '.js', 'utf8')) + '</script>')
+    /<script src="(three\.min|terrain)\.js"><\/script>/g,
+    (_, name) => '<script>' + (name === 'terrain' ? terrain : fs.readFileSync(name + '.js', 'utf8')) + '</script>')
   fs.writeFileSync('gyan-itte-gyan.html', standalone)
 }
 build()
