@@ -140,7 +140,12 @@
 
 ## 9. 作り方と納品
 
-- ゲーム本体の正は `tools/game.js`。`index.html` を直接直さない。
+- v71からゲーム本体は `tools/game/` の14ファイルに分けて編集する。`index.html` を直接直さない。
+- `tools/build_game.cjs` の一覧がつなぐ順番を決める。全体で一つの `game` 関数になるため、各ファイルは単独では実行しない。
+  - 起動・地形は `startup.js`。街の描画は `roads.js`、`buildings.js`、`tracks-signals-people.js`、`landmarks-trams.js`。
+  - 車とのるくまは `car-norukuma.js`、運転は `driving.js`。
+  - 経路は `route.js`、音声案内は `voice.js`、全画面地図は `map.js`。
+  - 一時停止・出発・パトカーは `pause-start-patrol.js`、徒歩とチャリチャリは `walking-cycling.js`、左上の地図は `radar.js`、毎回の画面更新は `frame.js`。
 - 作り直し：リポジトリの直下で `node tools/build_game.cjs`。必要な道具の版は固定（terser 5.51.4、three 0.160.0、esbuild 0.28.2、fflate 0.8.2）。これで `index.html` と単一ファイル `gyan-itte-gyan.html` ができる。
 - 単一ファイルには、街データ・地形・モデル・タイトル画像を全部埋め込む。ファイル1つで遊べるのが納品の形。
 - 通信なしで遊べるように、生成時に `city.json` を読み、圧縮した街データと展開処理を `index.html` と単一ファイルの両方に埋め込む。街データを更新したら両方を作り直す。

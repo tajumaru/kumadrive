@@ -1,0 +1,287 @@
+
+ baseTerrain=false
+ function street([width,...points],pedestrian=false,route3=false,name=''){
+ for(let i=0;i<points.length-2;i+=2){
+ const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
+ if(!len)continue
+ const angle=Math.atan2(-dx,dn),put=local([x,n,angle])
+ const segment={name,route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
+ if(pedestrian){
+ segment.upper=points[1]>points.at(-1)
+ segment.setback=i===points.length-4?(points[1]<N?9:13):0
+ malls.push(segment)
+ put(0,-.08,-len/2,segment.upper?11:width,.04,len+1,0xe2b888,paving)
+ continue
+ }
+ roads.push(segment)
+ put(0,-.025,0,width,.05,width,0x505967,joint)
+ if(i===points.length-4)put(0,-.025,-len,width,.05,width,0x505967,joint)
+ // 斜めに端へ向かう道も、両側が境界まで届く分だけ描画用に延ばす。
+ function extra(px,pn){
+ if((px===west||px===east)&&dx)return (segment.r+1.51)*Math.abs(dn/dx)
+ if((pn===south||pn===north)&&dn)return (segment.r+1.51)*Math.abs(dx/dn)
+ return 0
+ }
+ const before=extra(x,n),span=len+before+extra(X,N),z=before-span/2
+ surfaces.push({...segment,x:x-before*segment.ux,n:n-before*segment.un,len:span,before,road:segment})
+ put(0,-.1,z,width+3.02,.12,span+2,0xc7c4ba,paving)
+ put(0,-.025,z,width,.05,span+.6,0x505967,asphalt)
+
+ }
+ }
+ data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i]))
+ // 32m 四方に区切り、斜めの道の角と端の余白まで含めて登録する。
+ const cell=v=>Math.floor(v/32)
+ function indexStreets(segments){
+ const cells=new Map()
+ for(const s of segments){
+ const X=s.x+s.ux*s.len,N=s.n+s.un*s.len,r=s.r*Math.SQRT2+1
+ for(let i=cell(Math.min(s.x,X)-r);i<=cell(Math.max(s.x,X)+r);i++){
+ for(let j=cell(Math.min(s.n,N)-r);j<=cell(Math.max(s.n,N)+r);j++){
+ const key=i+','+j
+ if(!cells.has(key))cells.set(key,[])
+ cells.get(key).push(s)
+ }
+ }
+ }
+ return cells
+ }
+ const streetCells=indexStreets(roads)
+ function nearbySegments(cells,s,margin){
+ const found=new Set()
+ const X=s.x+s.ux*s.len,N=s.n+s.un*s.len
+ for(let i=cell(Math.min(s.x,X)-margin);i<=cell(Math.max(s.x,X)+margin);i++)
+ for(let j=cell(Math.min(s.n,N)-margin);j<=cell(Math.max(s.n,N)+margin);j++)
+ for(const b of cells.get(i+','+j)||[])found.add(b)
+ return [...found]
+ }
+ data.malls.forEach(row=>street([9,...row],true))
+ function distanceSquared(s,x,n){
+ const dx=x-s.x,dn=n-s.n
+ const t=T.MathUtils.clamp(dx*s.ux+dn*s.un,0,s.len)
+ return (dx-t*s.ux)**2+(dn-t*s.un)**2
+ }
+ function contains(segments,x,n){
+ if(segments===roads)segments=streetCells.get(cell(x)+','+cell(n))||[]
+ return segments.some(s=>distanceSquared(s,x,n)<=s.r*s.r)
+ }
+ function updateStreet(){
+ const ux=-Math.sin(yaw),un=Math.cos(yaw)
+ let best=Infinity,name=''
+ for(const s of streetCells.get(cell(x)+','+cell(n))||[]){
+ const d=distanceSquared(s,x,n)
+ if(d>s.r*s.r)continue
+ // 交差点では車の向きに近い道を優先。無名の道も同じ条件で選ぶ。
+ const cost=d/(s.r*s.r)+2*(ux*s.un-un*s.ux)**2
+ if(cost<best){best=cost;name=s.name}
+ }
+ // 上下線の間の市電軌道も走行可能。
+ if(best===Infinity&&contains(rails,x,n))name=x>64||x<-440?'電車通り':'通町筋'
+ if(borrowed)name='チャリチャリ '+name
+ if($('title').textContent!==name)$('title').textContent=name
+ }
+ // 歩道の長方形と、道の両端の丸み・端から少し延びた舗装を調べる。
+ function crosses(s,d,a,h,b,w){
+ const dx=b.x-s.x-s.ux*d-s.un*a,dn=b.n-s.n-s.un*d+s.ux*a
+ const u=dx*s.ux+dn*s.un,v=dx*s.un-dn*s.ux
+ const c=b.ux*s.ux+b.un*s.un,k=b.ux*s.un-b.un*s.ux
+ const r=b.r
+ if(Math.abs(v+k*b.len/2)>=w+Math.abs(k)*b.len/2+r-.00001)return false
+ if(Math.abs(dx*b.un-dn*b.ux)>=r+w*Math.abs(c)+h*Math.abs(k)-.00001)return false
+ const cap=t=>Math.max(0,Math.abs(u+c*t)-h)**2+Math.max(0,Math.abs(v+k*t)-w)**2<r*r
+ if(cap(0)||cap(b.len))return true
+ const length=b.len/2+.5
+ return Math.abs(u+c*b.len/2)<h+Math.abs(c)*length+Math.abs(k)*r&&
+ Math.abs(v+k*b.len/2)<w+Math.abs(k)*length+Math.abs(c)*r&&
+ Math.abs(dx*b.ux+dn*b.un+b.len/2)<length+h*Math.abs(c)+w*Math.abs(k)
+ }
+ // 歩道の中心付近を指定。植え込みのない側で、交差点まで続く一区間を使う。
+ const walkTargets=[
+ [-1200,-893],[-1195,-789], // 熊本駅方向（駅前は地図の外）
+ [-613,551],[-781,541],[-1043,402],[-1025,392], // 熊本城・二の丸
+ [-746,-298],[-667,-285], // 辛島公園
+ [-504,-142],[-249,40], // 下通
+ [-226,271],[-122,405], // 上通
+ [-361,103],[-300,162],[-193,372],[-543,528],[-664,599],[-775,-26],
+ [-164,-253,'delivery'],[-384,-181,'delivery'],[-149,246,'delivery'],
+ [-140,350,'delivery'],[-108,201,'delivery'],[-590,-114,'delivery'],
+ [87,-22,'bike'],[-267,-220,'bike'],[-24,207,'bike'],[101,75,'bike'],
+ [250,761,'bike'],[-88,449,'bike'],
+ [-647,-95,'suit'],[-18,-151,'suit'],[79,16,'suit'],[-95,336,'suit'],[6,-85,'suit'],
+ [157,238,'cart'],[287,403,'cart'],[210,709,'cart'],[324,544,'cart'],
+ [131,274,'student'],[201,252,'student'],[311,754,'student'],[195,569,'student']
+ ]
+ const walks=[]
+ const downtown=[[-760,-185,14],[0,0,14]]
+
+ function sidewalks(rails){
+ // 国道3号は北行きから対向車線の中心まで、交差点でも同じ高さで舗装する。
+ // 区間の長さや曲がる位置が上下線で違うので、端点も含めて最寄りの点を探す。
+ const route=surfaces.filter(s=>s.name==='国道3号')
+ const median=new Map()
+ for(const s of route){
+ if(s.un<=0)continue
+ const opposite=route.filter(t=>t.un<0&&s.ux*t.ux+s.un*t.un<0)
+ if(!opposite.length)continue
+ const pieces=[],count=Math.ceil(s.len/2)
+ median.set(s,pieces)
+ let prev
+ for(let i=0;i<=count;i++){
+ const d=s.len*i/count,x=s.x+s.ux*d,n=s.n+s.un*d
+ let best=Infinity,other
+ for(const t of opposite){
+ const along=T.MathUtils.clamp((x-t.x)*t.ux+(n-t.n)*t.un,0,t.len)
+ const X=t.x+t.ux*along,N=t.n+t.un*along
+ const dist=(X-x)**2+(N-n)**2
+ if(dist<best){best=dist;other=new T.Vector3(X,0,-N)}
+ }
+ const here=new T.Vector3(x,0,-n),mid=here.clone().lerp(other,.5)
+ if(prev){
+ drape([prev.here,prev.other,other,here],0x505967,roadTop)
+ const dx=mid.x-prev.mid.x,dn=prev.mid.z-mid.z,len=Math.hypot(dx,dn)
+ if(len)pieces.push({x:prev.mid.x,n:-prev.mid.z,ux:dx/len,un:dn/len,len,r:Math.max(0,Math.sqrt(best)/2-s.r)})
+ }
+ prev={here,other,mid}
+ }
+ }
+ // 横から入る道の歩道も上下線の間には作らない。
+ const paths=indexStreets(surfaces.concat(malls,rails))
+ for(const s of surfaces){
+ const close=t=>t!==s&&Math.abs(t.x-s.x)<s.len+t.len+t.r+s.r+2&&Math.abs(t.n-s.n)<s.len+t.len+t.r+s.r+2
+ const nearby=nearbySegments(paths,s,s.r+3).filter(close)
+ for(const m of median.get(s)||[]){
+ if(m.r<.22||nearby.some(t=>crosses(m,m.len/2,0,m.len/2,t,.21)))continue
+ local([m.x,m.n,Math.atan2(-m.ux,m.un)])(0,.009,-m.len/2,.15,.015,m.len+.03,0xffffff,paving)
+ }
+ if(s.name!=='国道3号')for(const road of nearby){
+ if(median.has(road))nearby.push(...median.get(road).filter(close))
+ }
+ const put=local([s.x,s.n,s.angle])
+ const count=Math.ceil(s.len*2),step=s.len/count
+ for(const side of [-1,1]){
+ if(s.name==='国道3号'&&side===1)continue
+ const width=s.route3?2.65:1.51
+ let begin=0
+ for(let i=0;i<=count;i++){
+ const d=(i+.5)*step
+ if(i<count&&!nearby.some(b=>crosses(s,d,side*(s.r+width/2),step/2,b,width/2)))continue
+ const length=i*step-begin,z=-begin-length/2
+ if(length>12){
+ const d=begin+length/2
+ const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
+ const target=walkTargets.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
+ const area=downtown.find(([X,N,left])=>left&&Math.hypot(x-X,n-N)<190)
+ if(side===1&&target)
+ walks.push({kind:target[2],x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(16,length/2-2)})
+ else if(area&&s.r>=3&&!nearBuilding(x,n,.4)){
+ area[2]--
+ walks.push({x,n,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(12,length/2-2)})
+ }
+ }
+ if(length>.2){
+ put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,0xbbada0,paving)
+ if(s.route3)put(side*(s.r-.24),.009,z,.15,.015,length,0xffffff,paving)
+ put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
+ if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
+ // 植え込みの両端まで歩道に載る場所だけに置く。
+ if(side<0&&s.road.trees)for(const [offset,plant] of s.road.trees){
+ const at=offset+s.before
+ if(at-1.3>=begin&&at+1.3<=i*step)plant()
+ }
+ }
+ begin=(i+1)*step
+ }
+ }
+ }
+ }
+ // 交差点を避けて幅広い通りの歩道に並木を置く。
+ for(const s of roads){
+ if(s.r<3.5)continue
+ for(let d=10;d<s.len-6;d+=22){
+ const side=s.r+.95
+ const x=s.x+s.ux*d-s.un*side,n=s.n+s.un*d+s.ux*side
+ if(contains(roads,x,n)||contains(malls,x,n))continue
+ // 追加範囲の並木で従来の建物の色が変わらないようにする。
+ const added=x>367.8||n< -909.1
+ const color=(added||s.x<-1595||s.x+s.ux*s.len<-1595.01?Math.abs(x%1):rand())<.5?0x459957:0x60ad4f
+ if(contains(streams,x,n))continue
+ if(!s.trees)s.trees=[]
+ s.trees.push([d,()=>{
+ const tree=local([x-.36*s.un,n+.36*s.ux,s.angle])
+ tree(0,.23,0,.78,.34,2.6,0x84796b)
+ tree(0,.49,0,.75,.32,2.5,0x427643)
+ tree(0,1.6,0,.3,3.2,.3,0x80593a)
+ tree(0,4.2,0,3.1,4,3.1,color,leaf)
+ }])
+ }
+ }
+ // 全棟の壁・窓・屋上をひとつの頂点列にまとめる。
+ const distant=new T.BoxGeometry()
+ const vertices=[],colors=[]
+ const crown=new T.DodecahedronGeometry(.5),clearVertices=[],clearColors=[]
+ let foundation=0
+ function face(color,...points){
+ const c=new T.Color(color)
+ for(const [p,y] of points){
+ vertices.push(p.x,y+foundation,-p.y)
+ colors.push(c.r,c.g,c.b)
+ }
+ }
+ // 舗装面と歩道の間に公園を敷く。
+ for(const coords of data.parks||[]){
+ const ring=[]
+ for(let i=0;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
+ for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
+ drape(tri.map(i=>new T.Vector3(ring[i].x,-.11,-ring[i].y)),0x92bc83)
+ }
+ // OSM way 254977867。地図の目的地は西面の入口前。
+ const post={name:'熊本中央郵便局',x:-1315,n:-284}
+ const jfc={name:'日本政策金融公庫',x:-17.7,n:-106.3}
+ const fukuda={name:'福田病院',x:-1337,n:-258}
+ const center={name:'熊本医療センター',x:-1131,n:196}
+ // 道路側から見て左端→右端。建物は地上輪郭の先頭座標で識別。
+ const jikei={name:'慈恵病院',x:-2259,n:1036}
+ const hospitals=[
+ [jikei,-2299.3,1059,[-2264.4,1036.9,-2246.8,1037.9]],
+ [fukuda,-1323.1,-229.7,[-1350,-249.5,-1325.2,-251.1],[-1348.4,-218,-1350,-249.5]],
+ [fukuda,-1341.6,-171.6,[-1353.2,-208.8,-1322.3,-223.5]],
+ [center,-1182,262.6,[-1177,191.7,-1141.3,186.9],[-1191,175.1,-1195.9,138.8]]
+ ]
+ function stopPanel(label,x,n,a,base,top){
+ namePanel(label,x,n,a,base,top+.32,1.62,.58,false,true).material.fog=false
+ }
+ function namePanel(label,x,n,a,base,y,w,h,guide=false,station=false){
+ const canvas=document.createElement('canvas')
+ canvas.width=station?536:1024;canvas.height=192
+ const ctx=canvas.getContext('2d')
+ if(station)ctx.scale(536/1024,1)
+ const ink=station?'#002223':guide?'white':(label===post.name||label==='鶴屋')?'#c52324':'#006364'
+ ctx.fillStyle=guide?'#0648a5':'white'
+ ctx.fillRect(0,0,1024,192)
+ ctx.strokeStyle=ctx.fillStyle=ink
+ ctx.lineWidth=7;ctx.strokeRect(9,9,1006,174)
+ ctx.textBaseline='middle';ctx.textAlign='center'
+ ctx.font=station?'bold 158px sans-serif':'bold 142px sans-serif'
+ ctx.translate(512,100)
+ ctx.scale((label==='P'?570:958)/ctx.measureText(label).width,1)
+ ctx.fillText(label,0,0)
+ const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
+ if(station)panel.material.map.anisotropy=4
+ panel.rotation.y=a
+ panel.position.set(x+.22*Math.sin(a),base+y,-n+.22*Math.cos(a))
+ scene.add(panel)
+ local([x,n,a],base)(0,y,0,w,h,.36,guide?0x8c9aa5:0x007c81)
+ return panel
+ }
+ // 左の路肩から車道上へ張り出す青い案内板。
+ function hospitalGuide(site,x,n,dx,dn,side,arrow){
+ const a=Math.atan2(-dx,dn),base=ground(x,n)
+ const put=local([x,n,a],base)
+ put(-side,3,0,.18,6,.18,0x697987)
+ put(-side/2,6,0,side,.17,.17,0x697987)
+ namePanel(arrow+' '+site.name,x,n,a,base,6,side*2,1.48,true)
+ }
+ hospitalGuide(jikei,-2219.8,985,.267,.964,3.4,'←')
+ hospitalGuide(jikei,-2148,1026.4,-1,-.026,3.4,'↑')
+ hospitalGuide(fukuda,-1459,-251.3,1,-.055,4.7,'↑')
+ hospitalGuide(center,-1184,129.6,1,-.238,3.4,'↖')
