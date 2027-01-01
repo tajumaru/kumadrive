@@ -395,7 +395,7 @@ async function game(data){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=192
  const ctx=canvas.getContext('2d')
- const ink=guide?'white':label===post.name?'#c52324':'#006364'
+ const ink=guide?'white':(label===post.name||label==='鶴屋')?'#c52324':'#006364'
  ctx.fillStyle=guide?'#0648a5':'white'
  ctx.fillRect(0,0,1024,192)
  ctx.strokeStyle=ctx.fillStyle=ink
@@ -716,6 +716,50 @@ async function game(data){
  panel(a,.1,9.8,21,3.3)
  front(0,6,3,.3,1.25,6,bronze)
  for(const side of [-1,1])panel(a+side*Math.PI/2,3,6,6,1.25)
+ }else if((coords[0]===-189.4&&coords[1]===180.8)||
+ (coords[0]===-110&&coords[1]===21.1)||(coords[0]===32.9&&coords[1]===-22.2)){
+ // びぷれす熊日会館、鶴屋東館、水道町南東角。輪郭は反時計回りなので外側は +Z。
+ prepare()
+ const hotel=coords[0]===-189.4,eastHall=coords[0]===-110
+ const stone=hotel?0xe7e3df:eastHall?0xc6ae93:0x979fa5
+ const glass=hotel?0x374754:eastHall?0x69909b:0x31566c
+ const sill=0xf6f2e8
+ band(4.4,0x233747);band(5,stone);band(9,glass);band(10,sill)
+ if(hotel){band(16,stone);band(17,sill)}
+ if(eastHall){band(34,stone);band(36,sill);band(h-1,glass)}
+ band(h-1,stone);band(h,sill)
+ ring.forEach((a,i)=>{
+ const b=ring[(i+1)%ring.length],w=a.distanceTo(b)
+ if(w<5)return
+ const edge=local([a.x,a.y,Math.atan2(b.y-a.y,b.x-a.x)],foundation)
+ const front=hotel?a.x===-233.5:eastHall?a.x===-45:a.x===24.7
+ const bays=Math.max(1,Math.round(w/(hotel?4.1:eastHall?6:3.3))),step=w/bays
+ for(let j=0;j<bays;j++){
+ const u=(j+.5)*step
+ edge(j*step,5,.15,.45,10,.45,sill)
+ if(hotel){
+ edge(u,7,.25,step-.5,1,.32,0x985c41)
+ edge(u,9.6,.4,step,.25,.95,0x53545a)
+ for(let y=20;y<h-2;y+=3.65)edge(u,y,.1,1.85,2.15,.24,glass)
+ }else if(eastHall){
+ edge(u,22,.12,step*.26,24,.3,0x42616e)
+ edge(j*step,22,.3,.6,25,.7,sill)
+ edge(j*step,h-12,.1,.16,22,.3,stone)
+ }else for(let y=12;y<h-1;y+=3.6)edge(u,y,.08,step-.38,1.95,.22,glass)
+ }
+ if(eastHall){
+ for(let y=37;y<h;y+=1.6)edge(w/2,y,.2,w,.14,.45,0xacc3c5)
+ for(const y of [17,25,33])edge(w/2,y,.2,w,.28,.52,sill)
+ }
+ if(front){
+ const u=w/2,span=Math.min(w,hotel?18:13)
+ edge(u,4.6,1.3,span,.55,3,hotel?0x454446:sill)
+ edge(u,2.1,.24,span*.68,4.2,.54,glass)
+ for(const t of [-2,-1,0,1,2])edge(u+t*span*.17,2.1,.55,.12,4.2,.15,sill)
+ edge(u,h+1.65,-7,span*.7,3.3,8,stone)
+ edge(u,h+3.4,-7,span*.73,.28,8.3,sill)
+ }
+ })
  }else if(tsuruya){
  prepare()
  const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
@@ -735,6 +779,27 @@ async function game(data){
  for(let j=-4;j<=4;j+=2)front(a+j,24,-1.7,.75,31,.6,ivory)
  front(a,4.7,-2,18,1,4,0x97394a)
  }
+ // 通町筋側。二つの既存の庇の下にガラス扉、間に飾り窓。
+ for(const u of [12,w-12]){
+ front(u,2.15,-.4,13,4.3,.9,0x446074)
+ for(let j=-6;j<=6;j+=2)front(u+j,2.1,-.92,.13,4.2,.18,0xe6ce9d)
+ }
+ for(let u=24;u<w-21;u+=5){
+ front(u,2.1,-.23,4.3,3.65,.5,0x587686)
+ front(u,3.83,-.54,4.2,.14,.24,0xffe3a2)
+ front(u,.6,-.54,4.2,.4,.24,stone)
+ for(let y=13;y<36;y+=4.4)
+ for(const offset of [-1,1])front(u+offset,y,-.15,1.25,2.7,.34,glass)
+ }
+ const angle=Math.atan2(dn,dx)
+ function storeName(u,y,z,width){
+ namePanel('鶴屋',x+u*Math.cos(angle)-z*Math.sin(angle),n+u*Math.sin(angle)+z*Math.cos(angle),angle+Math.PI,foundation,y,width,width*.45).material.fog=false
+ }
+ storeName(12,7,1.95,8)
+ storeName(w-12,7,1.95,8)
+ storeName(18,h+3,-2,13)
+ for(let u=36;u<w-4;u+=8)front(u,h+1.1,1,.12,2.2,.12,stone)
+ front(w/2,h+2,1,w,.12,.12,stone)
  front(18,h+3,13,30,7,22,ivory)
  front(18,h+7,13,31,1,23,stone)
  }else{
@@ -799,9 +864,34 @@ async function game(data){
  stop(0,3.3,-2.4,14,.2,1.7,0xe6e6dc)
  for(const side of [-1,1])namePanel('市立体育館前',x-2.4*Math.sin(a),n+2.4*Math.cos(a),a+side*Math.PI/2,base,3.95,4.8,1).material.fog=false
  }
+ // OSM の停車点。西行き通町筋は従来の線路の直線区間内にある。
+ const downtownStops=[
+ [[-69.95,30.16,'水道町'],[-309.18,127.18,'通町筋']],
+ [[-307.57,129.31,'通町筋'],[-68.58,33.08,'水道町']]
+ ]
+ function tramPlatform(x,n,a,label){
+ const base=ground(x,n),put=local([x,n,a],base)
+ const metal=0x405961
+ put(0,.18,-2.42,22,.36,1.65,0xaaa79e)
+ put(0,.38,-1.8,22,.04,.26,0xffca2c)
+ for(const u of [-7,0,7])put(u,1.75,-3,.15,2.85,.15,metal)
+ put(0,3.2,-2.42,16,.18,1.9,0xeae9df)
+ put(0,3.18,-3.37,16,.23,.1,0x138575)
+ for(const side of [-1,1]){
+ const u=side*7.8
+ namePanel(label,x+u*Math.cos(a)-2.45*Math.sin(a),n+u*Math.sin(a)+2.45*Math.cos(a),a+side*Math.PI/2,base,3.77,2.65,.91).material.fog=false
+ }
+ for(const u of [-10,-8,-6,-4,-2,0,2,4,6,8,10])put(u,.9,-3.18,.085,1.12,.085,metal)
+ for(const y of [.72,1.39])put(0,y,-3.18,20,.085,.085,metal)
+ if(label==='通町筋')for(const u of [-17,16]){
+ put(u,3.6,-2,.2,7.2,.2,metal)
+ put(u,6.75,-.9,.14,.16,2.6,metal)
+ }
+ }
  const tracks=data.tracks.concat(shinmachi,kengunTracks).map(line=>{
  const extension=kengunTracks.indexOf(line)
  const stations=[]
+ const downtown=downtownStops[data.tracks.indexOf(line)]
  let length=0
  const segments=[]
  for(let i=1;i<line.length;i++){
@@ -812,6 +902,12 @@ async function game(data){
  rail(0,.035,-len/2,3.25,.045,len+.18,0x838689)
  for(const side of [-1,1])rail(.72*side,.07,-len/2,.105,.04,len+.1,0x333e48)
  if(extension>=0&&tramStops[extension].includes(i-1))stations.push(length)
+ if(downtown)for(const [e,b,label] of downtown){
+ const t=((e-x)*dx+(b-n)*dn)/(len*len)
+ if(t<0||t>=1||Math.hypot(e-x-t*dx,b-n-t*dn)>1)continue
+ stations.push(length+t*len)
+ tramPlatform(x+t*dx,n+t*dn,Math.atan2(dn,dx),label)
+ }
  segments.push({x,n,dx,dn,len,angle,start:length})
  length+=len
  }
@@ -1333,7 +1429,7 @@ async function game(data){
  })
  ctx.fillRect(5,275,502,232)
  ctx.fillStyle='#073777'
- ctx.fillText(data.name,256,334,475)
+ ctx.fillText(streetName==='国道3号'?'水道町':data.name,256,334,475)
  ctx.fillRect(18,389,476,4)
  ctx.fillText(streetName,256,450,475)
  // 同じ画像を上下に分け、通り名は元の位置と寸法を保つ。
@@ -1351,6 +1447,10 @@ async function game(data){
  }
  const streetHeight=4*(512-275)/512
  panel(1.45,height-2+streetHeight/2,0,4,streetHeight,275,512)
+ if(!destinations.length){
+ put(0,height/2,0,.18,height,.18,0x697987)
+ return
+ }
  // 信号の少し奥に、歩道の支柱から車道中央へ腕を伸ばす。
  const right=r+1,forward=2.5-along,guideY=7.8
  const reach=forward+.16
@@ -1359,11 +1459,52 @@ async function game(data){
  put(right/2,guideY,-reach,right,.19,.19,0x697987)
  panel(right,guideY,forward,2.8,1.47,0,270)
  }
- sign(0,0,-5,'国道3号',[castle,station],4.3)
+ sign(0,0,-5,'国道3号',[],4.3)
  sign(-240.2,80,-6,'駕町通り',[castle,station])
  sign(-286.8,102,-7,'下通',[castle,karashima])
  sign(-235.7,93.9,-6,'上通',[shrine,station])
- sign(-5.1,17,-6,'国道3号',[shrine,karashima])
+ sign(-5.1,17,-6,'国道3号',[])
+ // 鶴屋東館前の東行き予告標識。写真の交差点図を簡略化。
+ {
+ const {x,n,ux,un,a,r}=stops.find(s=>s.x===-5.1&&s.n===17&&s.r===5)
+ const e=x-56*ux,b=n-56*un,base=ground(e,b)
+ const put=local([e,b,a],base)
+ put(-r-1,3.7,0,.2,7.4,.2,0x667785)
+ put(-(r+1)/2,7.3,0,r+1,.2,.2,0x667785)
+ const canvas=document.createElement('canvas')
+ canvas.width=640;canvas.height=440
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#0648a5';ctx.fillRect(0,0,640,440)
+ ctx.fillStyle=ctx.strokeStyle='white';ctx.lineWidth=6;ctx.strokeRect(5,5,630,430)
+ ctx.textAlign='center';ctx.font='bold 56px sans-serif'
+ ctx.fillText('県庁　水前寺公園',320,69)
+ for(const [u,top,low] of [[140,'久留米','植木'],[500,'八代','宇土']]){
+ ctx.fillText(top,u,171);ctx.fillText(low,u,241)
+ ctx.beginPath()
+ ctx.moveTo(u-40,279);ctx.lineTo(u+40,279);ctx.lineTo(u,346);ctx.closePath();ctx.stroke()
+ ctx.fillText('3',u,318)
+ }
+ ctx.lineWidth=13;ctx.beginPath()
+ ctx.moveTo(320,434);ctx.lineTo(320,98)
+ ctx.moveTo(285,133);ctx.lineTo(320,98);ctx.lineTo(355,133)
+ ctx.moveTo(51,380);ctx.lineTo(589,380)
+ for(const u of [51,589]){
+ const v=u===51?88:552
+ ctx.moveTo(v,345);ctx.lineTo(u,380);ctx.lineTo(v,415)
+ }
+ ctx.stroke()
+ // 直進は県道28号。番号の裏だけ矢印を抜く。
+ ctx.fillStyle='#0648a5';ctx.fillRect(275,184,90,78)
+ ctx.lineWidth=5;ctx.beginPath()
+ for(let i=0;i<6;i++)ctx.lineTo(320+45*Math.cos(i*Math.PI/3),223+45*Math.sin(i*Math.PI/3))
+ ctx.closePath();ctx.stroke()
+ ctx.fillStyle='white';ctx.font='bold 43px sans-serif';ctx.fillText('28',320,239)
+ put(0,6.7,0,5,3.44,.16,0x8c9aa5)
+ const board=new T.Mesh(new T.PlaneGeometry(5,3.44),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
+ board.rotation.y=a
+ board.position.set(e-.1*ux,base+6.7,-b+.1*un)
+ scene.add(board)
+ }
 
  // 走行範囲と同じ四辺で車道と歩道をまとめて切る。
  renderer.localClippingEnabled=true
@@ -1533,7 +1674,7 @@ async function game(data){
  }
  const trams=tracks.flatMap(({segments,length,localLine,stations},i)=>{
  // 健軍方面は約850m間隔。各車両が同じ電停で同じ時間だけ待つ。
- const count=stations.length?6:1
+ const count=localLine&&stations.length?6:1
  return Array.from({length:count},(_,carIndex)=>{
  const pieces=[]
  function panel(x,y,z,w,h,d,color){
@@ -1552,7 +1693,7 @@ async function game(data){
  scene.add(tram)
  const body={}
  tramBodies.push(body)
- const initial=stations.length?7+(length-14)*(carIndex+(i%2?.5:.25))/count:localLine?length*(i%2?.22:.48):i?460:145
+ const initial=count>1?7+(length-14)*(carIndex+(i%2?.5:.25))/count:localLine?length*(i%2?.22:.48):i?460:145
  let distance=initial,index=0,wait=0
  return (dt,reset=false)=>{
  if(reset){distance=initial;index=0;wait=0}
