@@ -110,7 +110,8 @@ def main():
             put(rail, (name or "鉄道（名前なし）", elevated), pts)
         elif t.get("waterway") == "river" and name:
             put(rivers, name, pts)
-        if t.get("bridge") in ("yes", "viaduct") and name:
+        # 鉄道橋は上の「鉄道（高架・橋）」で区間ごとに照合する。
+        if t.get("railway") != "rail" and t.get("bridge") in ("yes", "viaduct") and name:
             put(bridges, name, pts)
         if t.get("highway") in ("trunk", "primary") or (t.get("highway") == "secondary" and t.get("ref")):
             label = name
@@ -123,10 +124,14 @@ def main():
     for row in city["roads"]:
         game_roads.add_line(list(zip(row[1::2], row[2::2])))
     game_tracks = Segments()
-    # game.js が city.tracks に追加する新町の上下線も含める。
+    # game.js が city.tracks に追加する新町・健軍方面の上下線も含める。
     source = (TOOLS / "game.js").read_text(encoding="utf8")
     shinmachi, _ = json.JSONDecoder().raw_decode(source.split("const shinmachi=", 1)[1].lstrip())
-    for line in city["tracks"] + shinmachi:
+    extension, _ = json.JSONDecoder().raw_decode(source.split("const kengunTracks=", 1)[1].lstrip())
+    viaduct, _ = json.JSONDecoder().raw_decode(source.split("const viaduct=", 1)[1].lstrip())
+    game_rail = Segments()
+    game_rail.add_line([tuple(p) for p in viaduct])
+    for line in city["tracks"] + shinmachi + extension:
         game_tracks.add_line([tuple(p) for p in line])
     terrain = json.loads((ROOT / "terrain.js").read_text(encoding="utf8").splitlines()[-1].removeprefix("const terrain = "))
     game_rivers = Segments()
@@ -139,7 +144,7 @@ def main():
         rows.append(("市電", name, verdict(coverage(s["points"], game_tracks, 25))))
     for (name, elevated), s in sorted(rail.items()):
         mark = "（高架・橋）" if elevated else "（その他）"
-        rows.append(("鉄道", name + mark, verdict(coverage(s["points"], game_tracks, 25))))
+        rows.append(("鉄道", name + mark, verdict(coverage(s["points"], game_rail, 25))))
     for name, s in sorted(rivers.items()):
         rows.append(("川", name, verdict(coverage(s["points"], game_rivers, 40))))
     for name, s in sorted(bridges.items()):
