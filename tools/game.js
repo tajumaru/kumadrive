@@ -13,13 +13,13 @@ function game(data){
  const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
  // 60m 格子を南東から北西へ分割。車や支柱にも同じ三角形の高さを使う。
  function ground(x,n){
- const u=T.MathUtils.clamp(x/60+43,0,50.99999),v=T.MathUtils.clamp(n/60+17,0,38.99999)
+ const u=T.MathUtils.clamp(x/60+43,0,terrain.grid[0].length-1.00001),v=T.MathUtils.clamp(n/60+58,0,terrain.grid.length-1.00001)
  const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
  const lo=terrain.grid[j],hi=terrain.grid[j+1]
  return .1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:
  hi[i+1]*(a+b-1)+hi[i]*(1-a)+lo[i+1]*(1-b))
  }
- const land={points:[],colors:[]},roadTop={points:[],colors:[]}
+ const land=new Map(),roadTop=new Map()
  const axes=[p=>p.x,p=>p.z,p=>p.x-p.z]
  // 凸多角形を格子の境界で切る。路面・公園・水面が坂に埋まらないようにする。
  function drape(poly,color,target=land,axis=0){
@@ -43,10 +43,14 @@ function game(data){
  drape(right,color,target,axis)
  return
  }
+ // 遠くの路面をまとめて描画対象から外せるように区切る。
+ const key=Math.floor(poly[0].x/256)+','+Math.floor(poly[0].z/256)
+ if(!target.has(key))target.set(key,{points:[],colors:[]})
+ const batch=target.get(key)
  const c=new T.Color(color)
  for(let i=2;i<poly.length;i++)for(const p of [poly[0],poly[i-1],poly[i]]){
- target.points.push(p.x,p.y+ground(p.x,-p.z),p.z)
- target.colors.push(c.r,c.g,c.b)
+ batch.points.push(p.x,p.y+ground(p.x,-p.z),p.z)
+ batch.colors.push(c.r,c.g,c.b)
  }
  }
  const vertical=new T.Vector3(0,1,0)
@@ -125,6 +129,31 @@ function game(data){
  }
  }
  data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i]))
+ // 32m 四方に区切り、斜めの道の角と端の余白まで含めて登録する。
+ const cell=v=>Math.floor(v/32)
+ function indexStreets(segments){
+ const cells=new Map()
+ for(const s of segments){
+ const X=s.x+s.ux*s.len,N=s.n+s.un*s.len,r=s.r*Math.SQRT2+1
+ for(let i=cell(Math.min(s.x,X)-r);i<=cell(Math.max(s.x,X)+r);i++){
+ for(let j=cell(Math.min(s.n,N)-r);j<=cell(Math.max(s.n,N)+r);j++){
+ const key=i+','+j
+ if(!cells.has(key))cells.set(key,[])
+ cells.get(key).push(s)
+ }
+ }
+ }
+ return cells
+ }
+ const streetCells=indexStreets(roads)
+ function nearbySegments(cells,s,margin){
+ const found=new Set()
+ const X=s.x+s.ux*s.len,N=s.n+s.un*s.len
+ for(let i=cell(Math.min(s.x,X)-margin);i<=cell(Math.max(s.x,X)+margin);i++)
+ for(let j=cell(Math.min(s.n,N)-margin);j<=cell(Math.max(s.n,N)+margin);j++)
+ for(const b of cells.get(i+','+j)||[])found.add(b)
+ return [...found]
+ }
  // 水面にかかる歩道の外側にだけ欄干を置き、交差点は開ける。
  for(const s of roads){
  const near=streams.filter(b=>distanceSquared(b,s.x,s.n)<(s.len+b.r+3)**2)
@@ -150,20 +179,8 @@ function game(data){
  return (dx-t*s.ux)**2+(dn-t*s.un)**2
  }
  function contains(segments,x,n){
+ if(segments===roads)segments=streetCells.get(cell(x)+','+cell(n))||[]
  return segments.some(s=>distanceSquared(s,x,n)<=s.r*s.r)
- }
- // 32m 四方に区切り、車のいる区画にかかる道だけを調べる。
- const streetCells=new Map()
- const cell=v=>Math.floor(v/32)
- for(const s of roads){
- const X=s.x+s.ux*s.len,N=s.n+s.un*s.len
- for(let i=cell(Math.min(s.x,X)-s.r);i<=cell(Math.max(s.x,X)+s.r);i++){
- for(let j=cell(Math.min(s.n,N)-s.r);j<=cell(Math.max(s.n,N)+s.r);j++){
- const key=i+','+j
- if(!streetCells.has(key))streetCells.set(key,[])
- streetCells.get(key).push(s)
- }
- }
  }
  function updateStreet(){
  const ux=-Math.sin(yaw),un=Math.cos(yaw)
@@ -242,10 +259,10 @@ function game(data){
  }
  }
  // 横から入る道の歩道も上下線の間には作らない。
- const paths=surfaces.concat(malls,rails)
+ const paths=indexStreets(surfaces.concat(malls,rails))
  for(const s of surfaces){
  const close=t=>t!==s&&Math.abs(t.x-s.x)<s.len+t.len+t.r+s.r+2&&Math.abs(t.n-s.n)<s.len+t.len+t.r+s.r+2
- const nearby=paths.filter(close)
+ const nearby=nearbySegments(paths,s,s.r+3).filter(close)
  for(const m of median.get(s)||[]){
  if(m.r<.22||nearby.some(t=>crosses(m,m.len/2,0,m.len/2,t,.21)))continue
  local([m.x,m.n,Math.atan2(-m.ux,m.un)])(0,.009,-m.len/2,.15,.015,m.len+.03,0xffffff,paving)
@@ -293,7 +310,9 @@ function game(data){
  const side=s.r+.95
  const x=s.x+s.ux*d-s.un*side,n=s.n+s.un*d+s.ux*side
  if(contains(roads,x,n)||contains(malls,x,n))continue
- const color=(s.x<-1595||s.x+s.ux*s.len<-1595.01?Math.abs(x%1):rand())<.5?0x459957:0x60ad4f
+ // 追加範囲の並木で従来の建物の色が変わらないようにする。
+ const added=x>367.8||n< -909.1
+ const color=(added||s.x<-1595||s.x+s.ux*s.len<-1595.01?Math.abs(x%1):rand())<.5?0x459957:0x60ad4f
  if(contains(streams,x,n))continue
  if(!s.trees)s.trees=[]
  s.trees.push([d,()=>{
@@ -642,7 +661,8 @@ function game(data){
  return Math.abs(dx*b.un-dn*b.ux)<=r+halfWidth*Math.abs(cos)+halfLength*Math.abs(sin)
  }
  function blockedMark(s,d,w,h){
- return roads.some(b=>Math.abs(s.ux*b.un-s.un*b.ux)>.15&&overlaps(s,d,w,h,b))||
+ const point={x:s.x+d*s.ux,n:s.n+d*s.un,len:0,ux:0,un:0}
+ return nearbySegments(streetCells,point,w+h).some(b=>Math.abs(s.ux*b.un-s.un*b.ux)>.15&&overlaps(s,d,w,h,b))||
  railBeds.some(b=>overlaps(s,d,w,h,b))
  }
  // 信号の横位置はゲームの道幅に合わせ、灯火だけ色を更新する。
@@ -1077,13 +1097,16 @@ function game(data){
  grain.minFilter=T.LinearMipmapLinearFilter
  grain.magFilter=T.LinearFilter
  grain.needsUpdate=true
- function drawSurface(batch,material){
+ function drawSurface(tiles,material){
+ for(const batch of tiles.values()){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(batch.points,3))
  g.setAttribute('color',new T.Float32BufferAttribute(batch.colors,3))
  g.computeVertexNormals()
  scene.add(new T.Mesh(g,material))
  batch.points.length=batch.colors.length=0
+ }
+ tiles.clear()
  }
  // 水道町、サクラマチ南、熊本城方面（電車通り沿い）。各枠の奥が前方。
  const bays=[[-24.55,-6.76,1.255],[-838.21,-304.25,-.21],[-548.82,135.75,.863]]
@@ -1773,8 +1796,9 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  streetMap.showModal()
  drawMap()
  }
+ const kengun='健軍（ピアクレス）'
  const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],[jikei.x,jikei.n,jikei.name],
- [post.x,post.n,post.name],[jfc.x,jfc.n,jfc.name],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町']]
+ [post.x,post.n,post.name],[jfc.x,jfc.n,jfc.name],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町'],[(130.7612-130.7130651)*93465,(32.7770-32.802176)*111195,kengun]]
  for(const [e,b,label] of places)$('places').add(new Option(label))
  $('places').onchange=()=>{
  const p=places[$('places').selectedIndex-1]
@@ -1919,7 +1943,7 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  return say('あと'+Math.max(1,Math.round(meters))+'m、'+side+'折です'+lane,
  side+b.x+','+b.n+':'+(meters<=30?0:meters<=80?1:meters<=150?2:3))
  }
- if(d<=60)return say('まもなく到着です','近')
+ if(d<=60&&goal.label!==kengun)return say('まもなく到着です','近')
  say('目的地まであと'+Math.round(d)+'m、道なりです','直')
  }
 
@@ -1965,11 +1989,22 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  ctx.lineWidth=3
  ctx.strokeStyle='white'
  ctx.fillStyle='#102039'
+ const labels=[]
  for(const [e,b,label] of [...places,[-280,100,'通町筋']]){
  const px=X(e),py=Y(b)
  ctx.fillRect(px-2,py-2,4,4)
- const tx=T.MathUtils.clamp(px+(label==='水道町'?32:0),ctx.measureText(label).width/2+3,w-ctx.measureText(label).width/2-3)
- const ty=label===post.name?py+20:label===jfc.name?Math.max(py+16,Y(0)+42):py+(label==='水道町'?24:-13)
+ const half=ctx.measureText(label).width/2+3
+ const tx=T.MathUtils.clamp(px+(label==='水道町'?32:0),half,w-half)
+ const preferred=label===post.name?py+20:label===jfc.name?Math.max(py+16,Y(0)+42):py+(label==='水道町'?24:-13)
+ // 広域表示で市中心部の地名が重なるときは、空いている行へ移す。
+ let ty=T.MathUtils.clamp(preferred,15,h-4)
+ for(let i=0;i<=labels.length*2;i++){
+ const y=ty+17*Math.ceil(i/2)*(i%2?-1:1)
+ if(y<15||y>h-4||labels.some(l=>Math.abs(l.x-tx)<half+l.half&&Math.abs(l.y-y)<17))continue
+ ty=y
+ break
+ }
+ labels.push({x:tx,y:ty,half})
  ctx.strokeText(label,tx,ty)
  ctx.fillText(label,tx,ty)
  }
