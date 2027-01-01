@@ -149,7 +149,7 @@
  }
  ctx.font='bold 13px system-ui'
  ctx.fillStyle='#0754ad'
- for(const [e,b] of bays){
+ for(const [e,b] of parkingPlaces){
  ctx.strokeText('P',X(e),Y(b))
  ctx.fillText('P',X(e),Y(b))
  }

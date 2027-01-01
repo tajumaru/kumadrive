@@ -1,4 +1,5 @@
  // 建物の輪郭を道路と同じ32m区画に登録。車体の半対角と検査間隔分を確保。
+ const garageBays=[]
  const lots=new Map()
  function nearBuilding(X,N,r=2.15){
  for(const outline of lots.get(cell(X)+','+cell(N))||[]){
@@ -67,13 +68,54 @@
  const style=detail?.style
  if(style==='skip')continue
  const palette=data.colors[index]
- let ring
+ let ring,bottom
  function outline(){
  if(ring)return ring
  ring=[]
  for(let i=0;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  return ring
+ }
+ // 市役所駐車場。庁舎側の辺に沿って、地上階だけ車と人が入れるようにする。
+ if(style==='garage'){
+ prepare()
+ const upper=ring
+ const [x,n,X,N]=coords,a=Math.atan2(n-N,x-X)
+ const e=(x+X)/2,b=(n+N)/2
+ const put=local([e,b,a],foundation)
+ function point(u,d){
+ return new T.Vector2(e+u*Math.cos(a)+d*Math.sin(a),b+u*Math.sin(a)-d*Math.cos(a))
+ }
+ ring=[point(9,0),point(9,12),point(-9,12),point(-9,0)]
+ for(let i=2;i<coords.length;i+=2)ring.push(new T.Vector2(coords[i],coords[i+1]))
+ ring.push(new T.Vector2(x,n))
+ if(T.ShapeUtils.isClockWise(ring))ring.reverse()
+ band(5,0x596775)
+ put(0,1,11.97,18,.24,.05,0xffb933)
+ const lower=ring
+ ring=upper
+ put(0,5,6,18,.3,12,0xbec3c5)
+ for(let i=0;i<6;i++){
+ const y=5+i*(h-5)/6
+ band(y+1.6,0xdeddd5)
+ band(y+2,0x899598)
+ band(y+4,0x263843)
+ }
+ band(h,0xdeddd5)
+ roof()
+ ring=lower
+ for(const u of [-11,-5.5,0,5.5,11])put(u,(5+h)/2,0,.55,h-5,.45,0xe5e3da)
+ namePanel('P　市役所駐車場',e,b,a+Math.PI,foundation,6,15,2.1,true)
+ for(const u of [-5,0,5]){
+ const p=point(u,6)
+ garageBays.push([p.x,p.y,a])
+ const sign=point(u,11.75)
+ namePanel('P  '+(2-u/5),sign.x,sign.y,a+Math.PI,foundation,2,2.6,1.2,true)
+ put(u,4.76,6,3,.1,.4,0xfffce2)
+ }
+ put(0,.02,5.9,18,.04,11.8,0x535f6c)
+ for(const u of [-7.5,-2.5,2.5,7.5])put(u,.10,6,.16,.02,6.16,0xffffff)
+ for(const d of [3,9])put(0,.10,d,15,.02,.16,0xffffff)
  }
  // 下通などのアーケードは道路を覆う屋根。
  if(style!=='roof'){
@@ -89,9 +131,9 @@
  lots.get(key).push(outline)
  }
  }
+ if(style==='garage')continue
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(palette/4)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][palette%4]
- let bottom
  function prepare(){
  const levels=outline().map(p=>ground(p.x,p.y))
  foundation=Math.max(...levels)
