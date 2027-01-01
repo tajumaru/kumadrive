@@ -52,6 +52,7 @@ function photoPage() {
     window.__photo = async point => {
       if(point.x<west || point.x>east || point.n<south || point.n>north)
         throw new Error(point.name+' は街の範囲外です')
+      if(streetMap.open)streetMap.close()
       if(patrol.parent) throw new Error('市電との衝突後は撮影できません')
       x=point.x
       n=point.n
@@ -71,6 +72,7 @@ function photoPage() {
         mesh.frustumCulled=false
       }
       frame(performance.now())
+      if(point.map){streetMap.showModal();drawMap()}
       await new Promise(requestAnimationFrame)
       if(patrol.parent || x!==point.x || n!==point.n)
         throw new Error(point.name+' に停車できません')
