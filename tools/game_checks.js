@@ -2,8 +2,10 @@
 window.gameChecks = () => {
  const checks=[]
  const check=(name,pass)=>checks.push([name,!!pass])
- check('歩行者は横断中の人を含めて300人',people.length===300)
- for(const [kind,total] of Object.entries({delivery:6,bike:5,suit:5,cart:4,student:4})){
+ check('歩行者は横断中の人を含めて1000人',people.length===1000)
+ check("8地区すべてに指定した組数を配置",areas.length===8&&areas.every(a=>a.left===0))
+ check("横断歩道の8人を維持",crossings.length===8)
+ for(const [kind,total] of Object.entries({delivery:10,bike:14,suit:16,cart:9,student:4})){
    check(kind+" の組数",walks.filter(w=>w.kind===kind).length===total)
  }
  const a=-Math.atan2(21.8,65.8)

@@ -6,9 +6,10 @@
       "x": -760,
       "n": -185,
       "radius": 320,
-      "density": 40,
+      "density": 175,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "suit": 1
       }
     },
     {
@@ -16,9 +17,10 @@
       "x": 0,
       "n": 0,
       "radius": 320,
-      "density": 34,
+      "density": 155,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "suit": 1
       }
     },
     {
@@ -26,9 +28,10 @@
       "x": -410,
       "n": -170,
       "radius": 320,
-      "density": 28,
+      "density": 81,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "delivery": 1
       }
     },
     {
@@ -36,9 +39,10 @@
       "x": -170,
       "n": 320,
       "radius": 320,
-      "density": 28,
+      "density": 125,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "bike": 1
       }
     },
     {
@@ -46,9 +50,10 @@
       "x": -2295,
       "n": -1312,
       "radius": 320,
-      "density": 40,
+      "density": 199,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "suit": 1
       }
     },
     {
@@ -56,9 +61,10 @@
       "x": -134,
       "n": -1882,
       "radius": 320,
-      "density": 12,
+      "density": 55,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "bike": 1
       }
     },
     {
@@ -66,9 +72,10 @@
       "x": 4499,
       "n": -2800,
       "radius": 320,
-      "density": 14,
+      "density": 70,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "cart": 1
       }
     },
     {
@@ -76,9 +83,10 @@
       "x": -314,
       "n": -746,
       "radius": 320,
-      "density": 10,
+      "density": 46,
       "mix": {
-        "normal": 1
+        "normal": 24,
+        "cart": 1
       }
     }
   ],
