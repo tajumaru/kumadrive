@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.1
-      - run: npm install --no-save --package-lock=false terser@5.51.4 three@0.160.0 esbuild@0.28.2 fflate@0.8.2
+      - run: npm install --no-save --package-lock=false terser@5.51.4 three@0.188.0 esbuild@0.28.2 fflate@0.8.2
       - name: 一括点検
         run: CHROME_PATH="$(command -v google-chrome)" node tools/check.cjs
       - uses: actions/upload-artifact@v4
