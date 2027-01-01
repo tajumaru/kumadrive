@@ -1148,20 +1148,79 @@ function game(data){
  const gold=0xf5b921,black=0x121b29
 function sph(x,y,z,r,color,sx=1,sy=1,sz=1){const m=new T.Mesh(new T.SphereGeometry(r,18,12),new T.MeshLambertMaterial({color}));m.position.set(x,y,z);m.scale.set(sx,sy,sz);car.add(m);return m}
 function cylm(x,y,z,r,hh,color,rx=0,rz=0){const m=new T.Mesh(new T.CylinderGeometry(r,r,hh,16),new T.MeshLambertMaterial({color}));m.position.set(x,y,z);m.rotation.set(rx,0,rz);car.add(m);return m}
-// 軽自動車（前は -z）
-box(0,.05,0,1.5,.05,3.4,0x252d39)
-box(0,.52,0,1.46,.6,3.36,gold)
-box(0,.45,-1.69,1.1,.22,.05,black);box(0,.3,-1.7,.5,.16,.03,0xffffff)
-box(0,1.4,0,1.44,.09,2.6,gold);box(0,.42,1.7,.5,.16,.03,0xffffff)
-{const gm=new T.Mesh(new T.BoxGeometry(1.34,.56,2.5),new T.MeshLambertMaterial({color:0x9fc4d8,transparent:true,opacity:.45}));gm.position.set(0,1.08,0);car.add(gm)}
-const lamps=[],indicators=[]
+// 軽自動車（前は -z）。箱の角だけを半径 r の丸みに沿わせる。
+function rounded(x,y,z,w,h,d,r,color){
+ const g=new T.BoxGeometry(w,h,d,8,6,12)
+ const p=g.attributes.position
+ const inner=new T.Vector3(w/2-r,h/2-r,d/2-r)
+ const low=inner.clone().negate(),point=new T.Vector3(),center=new T.Vector3()
+ for(let i=0;i<p.count;i++){
+ point.fromBufferAttribute(p,i)
+ center.copy(point).clamp(low,inner)
+ point.sub(center).setLength(r).add(center)
+ p.setXYZ(i,point.x,point.y,point.z)
+ }
+ g.computeVertexNormals()
+ const mesh=new T.Mesh(g,new T.MeshLambertMaterial({color}))
+ mesh.position.set(x,y,z)
+ car.add(mesh)
+ return mesh
+}
+const lamps=[],indicators=[],bearParts=[],silver=0xc8d5e0,ivory=0xffedbd
+rounded(0,.51,0,1.46,.68,3.36,.21,gold)
+rounded(0,1.405,.17,1.44,.14,2.49,.07,gold)
+const glass=new T.MeshLambertMaterial({color:0x96dfff,transparent:true,opacity:.36,depthWrite:false})
+function windowPane(x,z,w,d,tilt=0){
+ const pane=box(x,1.09,z,w,.55/Math.cos(tilt),d,0xffffff)
+ if(x){
+ // 側面ガラスの前端を傾斜に合わせる。
+ pane.geometry=new T.BoxGeometry()
+ const p=pane.geometry.attributes.position
+ for(let i=0;i<p.count;i++)if(p.getY(i)>0&&p.getZ(i)<0)p.setZ(i,-.5+.34/d)
+ }
+ pane.material=glass
+ pane.rotation.x=tilt
+}
+windowPane(0,-1.18,1.32,.025,.55)
+windowPane(0,1.38,1.32,.025)
+const grille=rounded(0,.56,-1.68,.78,.18,.06,.03,black)
 for(const k of [-1,1]){
- box(k*.52,.62,-1.69,.34,.14,.05,0xfff2b0)
- for(const z of [-1.69,1.69])indicators.push(box(k*.55,.82,z,.34,.16,.06,0x854009))
- lamps.push(box(k*.52,.66,1.69,.36,.13,.04,0xff192b))
- box(k*.8,.95,-.95,.2,.12,.08,gold)
- box(k*.65,1.08,1.2,.09,.6,.09,gold);box(k*.65,1.08,-1.2,.09,.6,.09,gold)
- for(const z of [-1.08,1.08])box(k*.66,.31,z,.18,.62,.62,black)
+ rounded(0,.285,k*1.645,1.4,.17,.14,.07,black)
+ box(0,.28,k*1.72,.4,.105,.012,0xfff5cf)
+ bearParts.push(sph(0,.575,k*1.67,.33,ivory,1,.62,.16),
+ sph(0,.61,k*1.726,.073,0xd92c2c,1,.77,.5))
+ sph(k*.495,.56,-1.65,.16,silver,1,1,.42)
+ sph(k*.495,.56,-1.68,.133,0xfff7d1,1,1,.42)
+ for(const z of [-1.64,1.64])indicators.push(sph(k*.5,.753,z,.104,0x854009,1,.52,.58))
+ lamps.push(sph(k*.514,.56,1.66,.12,0xff192b,1,1.12,.43))
+ sph(k*.78,.97,-1.04,.115,gold,1,.7,.75)
+ windowPane(k*.66,.015,.02,2.71)
+ box(k*.65,1.09,1.37,.105,.57,.1,gold)
+ box(k*.65,1.09,-1.18,.1,.65,.1,gold).rotation.x=.55
+ box(k*.66,1.09,.22,.055,.55,.055,black)
+ rounded(k*.73,.738,.095,.03,.045,.2,.014,silver)
+ bearParts.push(sph(k*.505,1.59,.1,.196,gold,1,1,.58))
+ for(const face of [-1,1])bearParts.push(sph(k*.505,1.60,.1+face*.087,.126,ivory,1,1,.29))
+ for(const z of [-1.08,1.08]){
+ cylm(k*.672,.31,z,.31,.18,black,0,Math.PI/2)
+ cylm(k*.765,.31,z,.208,.026,silver,0,Math.PI/2)
+ for(const [dy,dz,r] of [[-.046,0,.077],[.028,-.105,.033],[.028,.105,.033],[.098,-.04,.035],[.098,.04,.035]])
+ bearParts.push(sph(k*.779,.31+dy,z+dz,r,0x359eda,.28,1,1))
+ }
+}
+const picker=$('carPicker')
+function chooseCar(bear){
+ grille.visible=!bear
+ for(const part of bearParts)part.visible=bear
+ $('smartCar').setAttribute('aria-pressed',String(!bear))
+ $('bearCar').setAttribute('aria-pressed',String(bear))
+}
+let savedCar
+try{savedCar=localStorage.getItem('gyanCar')}catch{}
+chooseCar(savedCar==='bear')
+for(const type of ['smart','bear'])$(type+'Car').onclick=()=>{
+ chooseCar(type==='bear')
+ try{localStorage.setItem('gyanCar',type)}catch{}
 }
 // のるくま（正本：顔はクリーム色）
 const BLUE=0x57a8e8,CREAM=0xfff3dd
@@ -1889,6 +1948,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  nose=front()
  v=steer=brake=elapsed=notice=refusedUntil=0
  setHazard(false)
+ picker.hidden=false
  start=false
  resetControls()
  boundaryMessage=""
@@ -1965,6 +2025,7 @@ for(const k of [-1,1]){cylm(k*.32,1.02,.38,.095,.07,0x2f6fb2,0,Math.PI/2);sph(k*
  requestAnimationFrame(frame)
  if(hazard&&power>0)leaveShoulder()
  if(!start&&power>0)start=now
+ picker.hidden=!!start||hazard||!!parkingMove||!!goal||!!patrol.parent
  for(const move of trams)move(start||parkingMove?dt:0)
 
  const off=!contains(roads,x,n)&&!contains(rails,x,n)
