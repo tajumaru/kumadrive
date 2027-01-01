@@ -24,7 +24,7 @@ if (!!label === !!photos || !out) {
   process.exit(2)
 }
 const ROOT = path.join(__dirname, '..')
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' }
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' }
 
 function findChrome() {
   const base = path.join(os.homedir(), '.cache/puppeteer/chrome')
@@ -189,14 +189,15 @@ async function verify(chrome, port, points) {
   }
 
   const results = []
-  // 起動待ち: 行き先の一覧が埋まるまで待つ。
+  // スタートが押せるまで待つ。
   const ready = photos ? 'typeof window.__photo==="function"' : "document.getElementById('places')?.options.length>1"
   let booted = false
   for (let i = 0; i < (photos ? 720 : 60) && !booted; i++) {
     await sleep(photos ? 250 : 3000)
     if (errors.length) break
-    try { booted = await evaluate(ready) } catch { /* 読み込み中 */ }
+    try { booted = await evaluate(`(${ready}) && document.getElementById('startGame')?.disabled===false`) } catch { /* 読み込み中 */ }
   }
+  if (booted) await evaluate("document.getElementById('startGame').click()")
   results.push(['起動してエラーが出ない', booted && errors.length === 0])
   if (errors.length) console.log('  エラー:', errors.slice(0, 3).join(' / '))
 
