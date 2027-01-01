@@ -543,7 +543,7 @@
  for(const angle of [a,a+Math.PI])namePanel('P',X,N,angle,base,2.85,1.45,1.65,true)
  }
  // 地図では同じ駐車場の枠を一つの P で示す。
- const parkingPlaces=bays.concat([garageBays[1]])
+ const parkingPlaces=bays.concat([garageBays[0]])
  bays.push(...garageBays)
  const landMaterial=new T.MeshLambertMaterial({vertexColors:true,clippingPlanes:edges})
  drawSurface(land,landMaterial)
