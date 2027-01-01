@@ -1,4 +1,4 @@
-# ギャン行ってギャン v37
+# ギャン行ってギャン v58
 
 フォルダーごと保存して index.html を開くと、通信なしで遊べます。通町筋の水道町交差点の手前で西を向いて信号待ちをしています。約4秒で青になります。
 
@@ -11,11 +11,11 @@
 
 ## 街のデータ
 
-[OpenStreetMap の指定範囲](https://api.openstreetmap.org/api/0.6/map?bbox=130.6874,32.794,130.717,32.813) の車道、歩行者専用区間、信号位置を使用。幅がない道は車線数または道路の種類から推定します。市電の上下線、下通入口、熊本城は従来の courses/torichosuji.json の位置を使用しています。地図データは [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
+[OpenStreetMap の指定範囲](https://api.openstreetmap.org/api/0.6/map?bbox=130.6874,32.772,130.766,32.813) の車道、歩行者専用区間、信号位置を使用。幅がない道は車線数または道路の種類から推定します。市電の上下線、下通入口、熊本城は従来の courses/torichosuji.json の位置を使用しています。地図データは [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
 
-[国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、従来の1,581棟を残しています。西側の追加分は配布休止のため、OpenStreetMap の建物の輪郭を使い、大きい順に300棟を追加しました。高さの記録がない場合は階数か面積から概算しています。慈恵病院は輪郭を簡略化せず、高さは仮に12mとしました。歩行者は歩道と横断歩道に計55人です。
+[国土交通省 PLATEAU 熊本市 2022年度](https://www.geospatial.jp/ckan/dataset/plateau-43100-kumamoto-shi-2022) の建物の地上輪郭と高さを加工しました。電車通り沿いと面積の大きい建物を優先し、従来の1,581棟を残しています。西側の追加分は配布休止のため、OpenStreetMap の建物の輪郭を使い、大きい順に300棟を追加しました。高さの記録がない場合は階数か面積から概算しています。慈恵病院は輪郭を簡略化せず、高さは仮に12mとしました。健軍方面も配布休止のため OpenStreetMap の輪郭を面積の大きい順に3,000棟使い、幅の記録がない道は道路の種類ごとの幅を上限としました。歩行者は歩道と横断歩道に計55人です。
 
-慈恵病院までの西側の追加分を作り直す場合は、同梱の city.js を残し、上記範囲の OSM XML を用意します。Python 3 と Shapely 2 で次のコマンドを実行します。地形の生成には標高タイルの取得が必要です。
+健軍までの東側・南側の追加分を作り直す場合は、同梱の city.js を残し、上記範囲の OSM XML を用意します。取得件数の上限を超える場合は、境界が重なるように分割して取得し、種類ごとに同じ ID を一つにまとめます。Python 3 と Shapely 2 で次のコマンドを実行します。地形の生成には標高タイルの取得が必要です。
 
 ```sh
 python3 tools/build_city.py map.osm

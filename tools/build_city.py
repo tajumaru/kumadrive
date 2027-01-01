@@ -19,8 +19,9 @@ import glob, math, re
 from city_data import read_city, write_city
 from shapely.geometry import box, Polygon, LineString, Point
 
-old = box(-1595, -909.1, 367.8, 1203)
-bounds = box(-2398.8, -909.1, 367.8, 1203).difference(old)
+old = box(-2398.8, -909.1, 367.8, 1203)
+extent = [-2398.8, -3355.4, 4947.6, 1203]
+bounds = box(*extent).difference(old)
 roads = []
 road_names = {}
 signals = []
@@ -59,7 +60,7 @@ for way, (t, g) in zip(root.findall("way"), ways):
         g.reverse()
     w = dict(primary=10, trunk=10, secondary=8, tertiary=8, service=3.6).get(k, 5)
     if t.get("lanes", "").isdigit():
-        w = max(3.5, 3.2 * int(t["lanes"]))
+        w = min(w, max(3.5, 3.2 * int(t["lanes"])))
     if re.fullmatch(r"\d+(\.\d+)?", t.get("width", "")):
         w = float(t["width"])
     line = LineString(g).intersection(bounds)
@@ -123,20 +124,20 @@ if not B:
             levels = t.get("building:levels", "")
             h = int(levels)*3.3 if levels.isdigit() else (12 if p.area > 1000 else 7)
         B.append((p, float(h)))
-# v51 の道路番号・建物の順番・色を固定して外側だけ追加。
+# v57 の道路番号・建物の順番・色を固定して外側だけ追加。
 base = read_city()
-for key, count in dict(roads=881, signals=205, buildings=1581, route3=4).items():
+for key, count in dict(roads=1294, signals=205, buildings=1881, route3=4).items():
     base[key] = base[key][:count]
-base["bounds"] = [-2398.8, -909.1, 367.8, 1203]
-base["roadNames"] = {k: v for k, v in base["roadNames"].items() if int(k) < 881}
-base["roadNames"].update({i + 881: name for i, name in road_names.items()})
-base["route3"].extend(i + 881 for i in route3)
+base["bounds"] = extent
+offset = len(base["roads"])
+base["roadNames"] = {k: v for k, v in base["roadNames"].items() if int(k) < offset}
+base["roadNames"].update({i + offset: name for i, name in road_names.items()})
+base["route3"].extend(i + offset for i in route3)
 base["roads"].extend(roads)
 base["signals"].extend(signals)
 B.sort(key=lambda pair: pair[0].area, reverse=True)
-hospital = Point(-2259, 1036)
-for p, h in B[:300]:
-    outline = p if p.distance(hospital) < 2 else p.simplify(0.65)
+for p, h in B[:3000]:
+    outline = p.simplify(0.65)
     base["buildings"].append([round(h, 1), *flat(outline.exterior)[:-2]])
 print(len(B), len(roads), len(signals))
 write_city(base)
