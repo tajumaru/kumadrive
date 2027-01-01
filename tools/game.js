@@ -12,20 +12,50 @@ function game(data){
  const sun=new T.DirectionalLight(0xffefd2,2);sun.position.set(5,10,3);scene.add(sun)
  const cube=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.5),batches=new Map()
  // 60m 格子を南東から北西へ分割。車や支柱にも同じ三角形の高さを使う。
+ // 白川の中心から岸へ滑らかに下げる。水面は元の標高に残す。
+ const rises=new Map(),bridgeCells=new Set()
+ const gridKey=(i,j)=>i*10000+j
+ for(const [width,line] of terrain.rivers){
+ if(width!==72)continue
+ for(let k=1;k<line.length;k++){
+ const [x,n]=line[k-1],[X,N]=line[k],len=Math.hypot(X-x,N-n)
+ const s={x,n,len,ux:(X-x)/len,un:(N-n)/len}
+ for(let i=Math.floor((Math.min(x,X)-60)/10);i<=(Math.max(x,X)+60)/10;i++)
+ for(let j=Math.floor((Math.min(n,N)-60)/10);j<=(Math.max(n,N)+60)/10;j++){
+ const d=Math.sqrt(distanceSquared(s,i*10,j*10))
+ if(d>=60)continue
+ const key=gridKey(i,j)
+ rises.set(key,Math.max(rises.get(key)||0,.65*(1+Math.cos(Math.PI*d/60))))
+ for(const a of [i-1,i])for(const b of [j-1,j])bridgeCells.add(gridKey(Math.floor(a/6),Math.floor(b/6)))
+ }
+ }
+ }
+ function rise(x,n){
+ const i=Math.floor(x/10),j=Math.floor(n/10),a=x/10-i,b=n/10-j
+ const h=(u,v)=>rises.get(gridKey(u,v))||0
+ return a+b<=1?h(i,j)*(1-a-b)+h(i+1,j)*a+h(i,j+1)*b:
+ h(i+1,j+1)*(a+b-1)+h(i,j+1)*(1-a)+h(i+1,j)*(1-b)
+ }
+ let baseTerrain=true
  function ground(x,n){
  const u=T.MathUtils.clamp((x-terrain.x0)/60,0,terrain.grid[0].length-1.00001),v=T.MathUtils.clamp((n-terrain.n0)/60,0,terrain.grid.length-1.00001)
  const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j
  const lo=terrain.grid[j],hi=terrain.grid[j+1]
- return .1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:
+ return (baseTerrain?0:rise(x,n))+.1*(a+b<=1?lo[i]*(1-a-b)+lo[i+1]*a+hi[i]*b:
  hi[i+1]*(a+b-1)+hi[i]*(1-a)+lo[i+1]*(1-b))
  }
  const land=new Map(),roadTop=new Map()
  const axes=[p=>p.x,p=>p.z,p=>p.x-p.z]
  // 凸多角形を格子の境界で切る。路面・公園・水面が坂に埋まらないようにする。
  function drape(poly,color,target=land,axis=0){
- for(;axis<3;axis++){
- const value=axes[axis],values=poly.map(value)
- const cut=(Math.floor((Math.min(...values)+1e-6)/60)+1)*60
+ for(;axis<6;axis++){
+ if(axis===3){
+ const x=(poly[0].x+poly[1].x+poly[2].x)/3,n=-(poly[0].z+poly[1].z+poly[2].z)/3
+ if(baseTerrain||!bridgeCells.has(gridKey(Math.floor(x/60),Math.floor(n/60))))break
+ }
+ const size=axis<3?60:10
+ const value=axes[axis%3],values=poly.map(value)
+ const cut=(Math.floor((Math.min(...values)+1e-6)/size)+1)*size
  if(cut>=Math.max(...values)-1e-6)continue
  const left=[],right=[]
  let prev=poly.at(-1),s=value(prev)-cut
@@ -100,6 +130,7 @@ function game(data){
  }
  }
 
+ baseTerrain=false
  function street([width,...points],pedestrian=false,route3=false,name=''){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
@@ -153,24 +184,6 @@ function game(data){
  for(let j=cell(Math.min(s.n,N)-margin);j<=cell(Math.max(s.n,N)+margin);j++)
  for(const b of cells.get(i+','+j)||[])found.add(b)
  return [...found]
- }
- // 水面にかかる歩道の外側にだけ欄干を置き、交差点は開ける。
- for(const s of roads){
- const near=streams.filter(b=>distanceSquared(b,s.x,s.n)<(s.len+b.r+3)**2)
- if(!near.length)continue
- const put=local([s.x,s.n,s.angle])
- for(const side of [-1,1]){
- const offset=side*(s.r+1.28)
- const count=Math.ceil(s.len/2.6),step=s.len/count
- for(let i=0;i<count;i++){
- const d=(i+.5)*step,x=s.x+d*s.ux,n=s.n+d*s.un
- if(!near.some(b=>distanceSquared(b,x,n)<(b.r+1)**2))continue
- if(contains(roads,x+offset*s.un,n-offset*s.ux))continue
- put(offset,.21,-d,.38,.36,step+.01,0xb1b8b7,paving)
- put(offset,.72,-d,.15,.83,.15,0x354c59)
- for(const y of [.66,1.1])put(offset,y,-d,.16,.15,step+.02,0x435968,paving)
- }
- }
  }
  data.malls.forEach(row=>street([9,...row],true))
  function distanceSquared(s,x,n){
@@ -403,6 +416,22 @@ function game(data){
  }
  return false
  }
+ // 東側は近くの街区だけ立体にする。輪郭は全域の駐車判定に残す。
+ const districts=new Map()
+ function updateDistricts(X,N){
+ for(const d of districts.values()){
+ const distance=Math.hypot(X-d.x,N-d.n)
+ if(distance<680&&!d.mesh){
+ for(const build of d.buildings)build()
+ d.mesh=drawFaces(true)
+ }else if(distance>810&&d.mesh){
+ scene.remove(d.mesh)
+ d.mesh.geometry.dispose()
+ d.mesh.material.dispose()
+ d.mesh=null
+ }
+ }
+ }
  for(const row of data.buildings||[]){
  let [h,...coords]=row
  const ring=[]
@@ -420,9 +449,29 @@ function game(data){
  if(T.ShapeUtils.isClockWise(ring))ring.reverse()
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(rand()*5)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][Math.floor(rand()*4)]
+ let bottom
+ function prepare(){
  const levels=ring.map(p=>ground(p.x,p.y))
  foundation=Math.max(...levels)
- let bottom=Math.min(...levels)-foundation-.6
+ bottom=Math.min(...levels)-foundation-.6
+ }
+ function ordinary(){
+ band(2.95,0x27435a);band(3.5,trim)
+ for(let y=4.5;y<h-1.5;y+=3.5){band(y,wall);band(y+1.45,0x54738a)}
+ band(h-.35,wall);band(h,0xe7ebed)
+ }
+ function roof(){
+ for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
+ face(0xe7ebed,...tri.map(i=>[ring[i],h]))
+ }
+ if(coords[0]>=1400){
+ const x=Math.floor(coords[0]/200)*200+100,n=Math.floor(coords[1]/200)*200+100
+ const key=gridKey(x,n)
+ if(!districts.has(key))districts.set(key,{x,n,buildings:[]})
+ districts.get(key).buildings.push(()=>{prepare();ordinary();roof()})
+ continue
+ }
+ prepare()
  // PLATEAU 熊本市2022の東棟。地上輪郭を屋根まで保つ。
  if(coords[0]===-910.6&&coords[1]===-148.1){
  const startVertex=vertices.length
@@ -609,20 +658,19 @@ function game(data){
  front(18,h+3,13,30,7,22,ivory)
  front(18,h+7,13,31,1,23,stone)
  }else{
- band(2.95,0x27435a);band(3.5,trim)
- for(let y=4.5;y<h-1.5;y+=3.5){band(y,wall);band(y+1.45,0x54738a)}
- band(h-.35,wall);band(h,0xe7ebed)
+ ordinary()
  }
- for(const tri of T.ShapeUtils.triangulateShape(ring,[]))
- face(0xe7ebed,...tri.map(i=>[ring[i],h]))
+ roof()
  }
  function drawFaces(fog){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geometry.computeVertexNormals()
- scene.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,fog})))
+ const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,fog}))
+ scene.add(mesh)
  vertices.length=colors.length=0
+ return mesh
  }
  foundation=0
  drawFaces(true)
@@ -656,6 +704,25 @@ function game(data){
  return {segments,length,stations,localLine:shinmachi.includes(line)||extension>=0}
  })
 
+ // 水面にかかる歩道の外側にだけ欄干を置き、交差点は開ける。
+ for(const s of roads){
+ const near=streams.filter(b=>distanceSquared(b,s.x,s.n)<(s.len+b.r+3)**2)
+ if(!near.length)continue
+ const put=local([s.x,s.n,s.angle])
+ for(const side of [-1,1]){
+ const offset=side*(s.r+1.28)
+ const count=Math.ceil(s.len/2.6),step=s.len/count
+ for(let i=0;i<count;i++){
+ const d=(i+.5)*step,x=s.x+d*s.ux,n=s.n+d*s.un
+ if(!near.some(b=>distanceSquared(b,x,n)<(b.r+1)**2))continue
+ const X=x+offset*s.un,N=n-offset*s.ux
+ if(contains(roads,X,N)||contains(rails,X,N))continue
+ put(offset,.21,-d,.38,.36,step+.01,0xb1b8b7,paving)
+ put(offset,.72,-d,.15,.83,.15,0x354c59)
+ for(const y of [.66,1.1])put(offset,y,-d,.16,.15,step+.02,0x435968,paving)
+ }
+ }
+ }
  const railBeds=rails.map(b=>({...b,r:1.65}))
  // 白線の長方形と別の道・線路が重なるか、街を作る時だけ調べる。
  function overlaps(s,d,halfWidth,halfLength,b){
@@ -667,10 +734,10 @@ function game(data){
     Math.abs(side+sin*b.len/2)>halfWidth+Math.abs(sin)*b.len/2+r)return false
  return Math.abs(dx*b.un-dn*b.ux)<=r+halfWidth*Math.abs(cos)+halfLength*Math.abs(sin)
  }
- function blockedMark(s,d,w,h){
+ function blockedMark(s,d,w,h,crossing=false){
  const point={x:s.x+d*s.ux,n:s.n+d*s.un,len:0,ux:0,un:0}
  return nearbySegments(streetCells,point,w+h).some(b=>Math.abs(s.ux*b.un-s.un*b.ux)>.15&&overlaps(s,d,w,h,b))||
- railBeds.some(b=>overlaps(s,d,w,h,b))
+ !crossing&&railBeds.some(b=>overlaps(s,d,w,h,b))
  }
  // 信号の横位置はゲームの道幅に合わせ、灯火だけ色を更新する。
  // 洗馬橋南側（OSM 1522316143）。東と南からの進入。
@@ -707,7 +774,7 @@ function game(data){
  dot>.995&&Math.hypot(x-b.x-b.ux*b.len,n-b.n-b.un*b.len)<.15
  })
  if(road)for(let z=4.6;z<=Math.min(15,road.len-1.5);z+=.5){
- if(blockedMark(stop,-z,r,1.5))continue
+ if(blockedMark(stop,-z,r,1.5,true))continue
  // 地図の座標と信号の角度の丸め誤差を両端から引く。
  const drift=Math.abs((x-ux*z-road.x)*road.un-(n-un*z-road.n)*road.ux)
  const margin=drift+1.5*Math.abs(ux*road.un-un*road.ux)
@@ -715,7 +782,16 @@ function game(data){
  if(count<2)continue
  stop.crossing=-z
  reserve(z,1.5)
- for(let j=0;j<count;j++)put(j-(count-1)/2,.045,z,.52,.035,3,0xfafafa)
+ // 分離した上下線の間も、並行する市電の軌道敷まで白線を続ける。
+ function stripe(side){
+ const X=x-ux*z+un*side,N=n-un*z-ux*side
+ const onTrack=railBeds.some(b=>Math.abs(ux*b.ux+un*b.un)>.94&&distanceSquared(b,X,N)<2.05**2)
+ if(Math.abs(side)>r&&!onTrack)return false
+ put(side,.105,z,.52,.035,3,0xfafafa)
+ return true
+ }
+ for(let j=0;j<count;j++)stripe(j-(count-1)/2)
+ for(const sign of [-1,1])for(let j=1;j<=7;j++)if(!stripe(sign*((count-1)/2+j)))break
  break
  }
  stop.line=Math.max(7,2.4-(stop.crossing||0))
@@ -2061,6 +2137,24 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  ctx.strokeText(label,tx,ty)
  ctx.fillText(label,tx,ty)
  }
+ // 行き先・駐車場・現在地を優先。余白に収まる目印だけ添える。
+ ctx.font='bold 12px system-ui'
+ ctx.fillStyle='#215b52'
+ const reserved=bays.concat([[x,n],[walking?wx:x,walking?wn:n]])
+ if(goal)reserved.push([goal.x,goal.n])
+ let shown=0
+ for(const [e,b,label] of data.landmarks||[]){
+ const px=X(e),py=Y(b),ty=py-6,half=ctx.measureText(label).width/2+4
+ if(px<half||px>w-half||ty<14||py>h-3||places.some(p=>p[2]===label))continue
+ if(labels.some(l=>Math.abs(l.x-px)<half+l.half&&Math.abs(l.y-ty)<22)||
+ reserved.some(([a,c])=>Math.abs(X(a)-px)<half+12&&Math.abs(Y(c)-ty)<25))continue
+ labels.push({x:px,y:ty,half})
+ ctx.fillRect(px-2,py-2,4,4)
+ ctx.strokeText(label,px,ty)
+ ctx.fillText(label,px,ty)
+ if(++shown>=Math.min(36,w*h/12000))break
+ }
+ ctx.font='bold 13px system-ui'
  ctx.fillStyle='#0754ad'
  for(const [e,b] of bays){
  ctx.strokeText('P',X(e),Y(b))
@@ -2097,7 +2191,9 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  try{window.speechSynthesis?.resume()}catch{}
  }
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
- onkeydown=e=>{if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
+ onkeydown=e=>{
+ if((e.code==='KeyH'||e.key?.toLowerCase()==='h')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)$('hazard').click()
+ if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){held.add(keys[e.key]);updateDrive()}}
  onkeyup=e=>{held.delete(keys[e.key]);updateDrive()}
  onblur=resetControls
  oncontextmenu=()=>false
@@ -2111,15 +2207,43 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  const topSpeed=60/3.6
  const referenceSpeed=50/3.6 // 旋回時の減速とカメラは従来の速度を基準にする
  const patrol=new T.Group()
+ const randomButton=document.createElement('button'),fixedButton=document.createElement('button')
+ randomButton.textContent='おまかせ'
+ fixedButton.textContent='水道町'
+ picker.setAttribute('aria-label','車と出発地点を選ぶ')
+ picker.append(document.createElement('br'),randomButton,fixedButton)
+ let randomStart,previousStart
+ function positionCar(random){
+ x=departure.x-departure.ux*setback
+ n=departure.n-departure.un*setback
+ yaw=departure.a
+ randomStart=false
+ if(random){
+ if(!network)connect()
+ for(let i=0;i<500;i++){
+ const s=network[Math.floor(Math.random()*network.length)]
+ if(s===previousStart||s.len<30||s.r<3)continue
+ const offset=s.r*.45
+ const X=s.x+s.ux*s.len/2-s.un*offset,N=s.n+s.un*s.len/2+s.ux*offset
+ if(nearBuilding(X,N)||contains(rails,X,N)||contains(streams,X,N)||contains(malls,X,N)||contains(paint,X,N))continue
+ x=X;n=N;yaw=s.angle
+ previousStart=s
+ randomStart=true
+ break
+ }
+ }
+ randomButton.setAttribute('aria-pressed',String(randomStart))
+ fixedButton.setAttribute('aria-pressed',String(!randomStart))
+ updateStreet()
+ nose=front()
+ }
+ randomButton.onclick=()=>positionCar(true)
+ fixedButton.onclick=()=>positionCar(false)
  function restart(){
  car.remove(patrol)
  $('parking').hidden=false
  arrival=0
- x=departure.x-departure.ux*setback
- n=departure.n-departure.un*setback
- yaw=departure.a
- updateStreet()
- nose=front()
+ positionCar(true)
  v=steer=brake=elapsed=notice=refusedUntil=0
  setHazard(false)
  picker.hidden=false
@@ -2246,7 +2370,47 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
  $('msg').textContent=''
  $('title').textContent='歩行中'
  }
+ const radar=document.createElement('canvas')
+ radar.width=radar.height=320
+ radar.style.cssText='inset:14px auto auto 14px;width:160px;height:160px;border-radius:50%;border:3px solid white;z-index:1;pointer-events:none;box-shadow:0 3px 12px #0005'
+ radar.setAttribute('aria-label','現在地（進む方向が上）')
+ const desktop=matchMedia('(min-width:760px) and (pointer:fine), (min-width:760px) and (pointer:none)')
+ function showRadar(){radar.hidden=!desktop.matches||navigator.userAgentData?.mobile===true}
+ desktop.addEventListener('change',showRadar)
+ showRadar()
+ document.body.append(radar)
+ let radarTime=-Infinity
+ function drawRadar(now){
+ if(radar.hidden||now-radarTime<100)return
+ radarTime=now
+ const ctx=radar.getContext('2d'),X=walking?wx:x,N=walking?wn:n
+ ctx.setTransform(1,0,0,1,160,160)
+ ctx.fillStyle='#102039'
+ ctx.fillRect(-160,-160,320,320)
+ ctx.save()
+ ctx.rotate(walking?heading:yaw)
+ for(const list of [streams,nearbySegments(streetCells,{x:X,n:N,ux:0,un:0,len:0},170)]){
+ for(const s of list){
+ if(distanceSquared(s,X,N)>(160+s.r)**2)continue
+ ctx.strokeStyle=list===streams?'#2676ae':s.r>=4?'#ecf9fa':'#819daa'
+ ctx.lineWidth=2*s.r
+ ctx.beginPath()
+ ctx.moveTo(s.x-X,N-s.n)
+ ctx.lineTo(s.x+s.ux*s.len-X,N-s.n-s.un*s.len)
+ ctx.stroke()
+ }
+ }
+ ctx.restore()
+ ctx.strokeStyle='#97f7cb88'
+ for(const r of [60,120]){
+ ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.lineWidth=2;ctx.stroke()
+ }
+ ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(12,12);ctx.lineTo(0,7);ctx.lineTo(-12,12);ctx.closePath()
+ ctx.fillStyle='#ff573c';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=3;ctx.stroke()
+ }
  function frame(now){
+ updateDistricts(walking?wx:x,walking?wn:n)
+ drawRadar(now)
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
  if(streetMap.open||pauseScreen.open){requestAnimationFrame(frame);return}
  if(patrol.parent){
@@ -2349,7 +2513,7 @@ loadNorukuma().catch(error=>console.warn('従来ののるくまを使います',
 
  if(!patrol.parent)guide()
  $('speed').textContent=Math.round(Math.abs(v)*3.6)
- $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?'路肩で減速中':arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
+ $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?'赤信号 −10':elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(!randomStart&&departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?'路肩で減速中':arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
  renderer.render(scene,cam)
  }
  restart()

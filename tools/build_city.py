@@ -27,6 +27,11 @@ state = json.loads((Path(__file__).parent / "area_state.json").read_text(encodin
 old = box(*state["old_extent"])
 extent = state["extent"]
 bounds = box(*extent).difference(old)
+# python3 tools/build_city.py 全域.osm --east
+# 新水前寺の手前から東端まで。道路や以前の輪郭は上書きしない。
+east = "--east" in sys.argv
+if east:
+    bounds = box(1400, extent[1], extent[2], extent[3])
 roads = []
 road_names = {}
 signals = []
@@ -44,6 +49,8 @@ def flat(line):
 # 水道町から北の上下線。車線数と折れ点は OSM、幅の指定がなければ通常の車線幅。
 route3 = []
 for way, (t, g) in zip(root.findall("way"), ways):
+    if east:
+        break
     k = t.get("highway", "").replace("_link", "")
     if k not in [
         "trunk",
@@ -141,8 +148,48 @@ base["route3"].extend(i + offset for i in route3)
 base["roads"].extend(roads)
 base["signals"].extend(signals)
 B.sort(key=lambda pair: pair[0].area, reverse=True)
-for p, h in B[:3000]:
+if east:
+    from shapely.strtree import STRtree
+    existing = [Polygon(zip(row[1::2], row[2::2])).buffer(0) for row in base["buildings"]]
+    tree = STRtree(existing)
+    before = sum(bounds.contains(p.centroid) for p in existing)
+    # 既存の簡略化した輪郭や PLATEAU の建物を二重に置かない。
+    B = [(p, h) for p, h in B if not any(
+        p.intersection(existing[i]).area > .3 * min(p.area, existing[i].area)
+        for i in tree.query(p))]
+    print("東側", before, "→", before + len(B))
+    places = set()
+    def collect(t, point):
+        name = t.get("name:ja") or t.get("name")
+        if not name or not box(*extent).contains(point):
+            return
+        kinds = [
+            t.get("railway") in ("station", "tram_stop"),
+            t.get("amenity") in ("hospital", "townhall", "library", "police", "fire_station"),
+            t.get("shop") in ("mall", "department_store", "supermarket"),
+            t.get("amenity") in ("university", "college", "school", "community_centre", "post_office"),
+            t.get("leisure") == "park",
+        ]
+        if any(kinds):
+            places.add((kinds.index(True), round(point.x), round(point.y), name))
+
+    for node in root.findall("node"):
+        if node.find("tag") is not None:
+            collect(tags(node), Point(N[node.get("id")]))
+    for t, g in ways:
+        if len(g) >= 4 and g[0] == g[-1] and ("name" in t or "name:ja" in t):
+            collect(t, Polygon(g).representative_point())
+    base["landmarks"] = []
+    for _, x, n, name in sorted(places):
+        if not any(label == name and math.hypot(x-a, n-b) < 150
+                   for a, b, label in base["landmarks"]):
+            base["landmarks"].append([x, n, name])
+    print("目印", len(base["landmarks"]))
+for p, h in (B if east else B[:3000]):
     outline = p.simplify(0.65)
     base["buildings"].append([round(h, 1), *flat(outline.exterior)[:-2]])
 print(len(B), len(roads), len(signals))
 write_city(base)
+if east:
+    state["counts"]["buildings"] = len(base["buildings"])
+    (Path(__file__).parent / "area_state.json").write_text(json.dumps(state) + "\n")
