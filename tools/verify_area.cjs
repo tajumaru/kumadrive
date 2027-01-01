@@ -13,7 +13,13 @@ const { spawn } = require('node:child_process')
 
 const args = process.argv.slice(2)
 const label = args.includes('--label') && args[args.indexOf('--label') + 1]
-if (!label) {
+// node tools/verify_area.cjs --photos tools/verify_points.json [--out 保存先]
+// heading は北が0度、東が90度。x=(経度-130.7130651)*93465、n=(緯度-32.802176)*111195
+const started = performance.now()
+const photos = args.includes('--photos') && args[args.indexOf('--photos') + 1]
+const out = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'area-photos'
+if (!!label === !!photos || !out) {
+  console.error('使い方: node tools/verify_area.cjs --photos 地点.json [--out 保存先]')
   console.error('使い方: node tools/verify_area.cjs --label 地名')
   process.exit(2)
 }
@@ -31,24 +37,91 @@ function findChrome() {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
+// 配信するコピーだけに位置指定を追加。カメラはゲーム自身の次の描画で追従する。
+function photoPage() {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  const marker = 'restart()}</script>'
+  if (!html.includes(marker)) throw new Error('index.html の起動処理が見つかりません')
+  return html.replace('antialias:true', 'antialias:false')
+    .replaceAll('requestAnimationFrame(frame)', 'void 0')
+    .replace(marker, `
+    // 大量に並ぶ街路の部品は、撮影地点の周囲だけを描く。
+    const groups = scene.children.filter(m=>m.isInstancedMesh &&
+      batches.get(m.geometry)?.length===m.count && m.material!==fabric)
+    cam.far=350
+    window.__photo = async point => {
+      if(point.x<west || point.x>east || point.n<south || point.n>north)
+        throw new Error(point.name+' は街の範囲外です')
+      if(patrol.parent) throw new Error('市電との衝突後は撮影できません')
+      x=point.x
+      n=point.n
+      yaw=-point.heading*Math.PI/180
+      nose=front()
+      for(const mesh of groups){
+        let count=0
+        for(const [matrix,color] of batches.get(mesh.geometry)){
+          const pos=matrix.elements
+          if(Math.abs(pos[12]-x)>400 || Math.abs(pos[14]+n)>400) continue
+          mesh.setMatrixAt(count,matrix)
+          mesh.setColorAt(count++,color)
+        }
+        mesh.count=count
+        mesh.instanceMatrix.needsUpdate=true
+        mesh.instanceColor.needsUpdate=true
+        mesh.frustumCulled=false
+      }
+      frame(performance.now())
+      await new Promise(requestAnimationFrame)
+      if(patrol.parent || x!==point.x || n!==point.n)
+        throw new Error(point.name+' に停車できません')
+    }
+    restart()}</script>`)
+}
+
+function readPoints() {
+  const points = JSON.parse(fs.readFileSync(photos, 'utf8'))
+  if (!Array.isArray(points) || !points.length || !points.every(p =>
+    typeof p?.name === 'string' && p.name.trim() && [p.x,p.n,p.heading].every(Number.isFinite)
+  )) throw new Error('各地点に name と数値の x, n, heading が必要です')
+  return points
+}
+
 async function main() {
+  const points = photos && readPoints()
+  const page = photos && photoPage()
+  const executable = findChrome()
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/favicon.ico')) { res.writeHead(204); return res.end() }
     const file = path.join(ROOT, decodeURIComponent(req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0]))
     if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end() }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' })
+    if (page && file === path.join(ROOT, 'index.html')) return res.end(page)
     fs.createReadStream(file).pipe(res)
   })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   const port = server.address().port
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-chrome-'))
-  const chrome = spawn(findChrome(), [
+  const chrome = spawn(executable, [
     '--headless=new', '--no-sandbox', '--disable-gpu-sandbox',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--remote-debugging-port=0', '--user-data-dir=' + profile,
-    '--window-size=1100,800', 'about:blank'
+    photos ? '--window-size=800,600' : '--window-size=1100,800', 'about:blank'
   ], { stdio: ['ignore', 'ignore', 'pipe'] })
+  try {
+    await verify(chrome, port, points)
+  } finally {
+    server.close()
+    if (chrome.exitCode === null && chrome.signalCode === null) {
+      const exited = new Promise(resolve => chrome.once('close', resolve))
+      chrome.kill()
+      await exited
+    }
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
+  }
+}
+
+async function verify(chrome, port, points) {
   let wsUrl
   await new Promise((resolve, reject) => {
     let buf = ''
@@ -57,7 +130,7 @@ async function main() {
       const m = buf.match(/DevTools listening on (ws:\/\/\S+)/)
       if (m) { wsUrl = m[1]; resolve() }
     })
-    setTimeout(() => reject(new Error('Chrome の起動待ちが時間切れ')), 30000)
+    setTimeout(() => reject(new Error('Chrome の起動待ちが時間切れ')), 30000).unref()
   })
 
   const ws = new WebSocket(wsUrl)
@@ -93,7 +166,7 @@ async function main() {
   await call('Runtime.enable')
   await call('Log.enable')
   // 地図に描かれた文字を記録する仕掛けを、ページの読み込み前に仕込む。
-  await call('Page.addScriptToEvaluateOnNewDocument', {
+  if (!photos) await call('Page.addScriptToEvaluateOnNewDocument', {
     source: `{
       const proto=CanvasRenderingContext2D.prototype
       const paths=new WeakMap()
@@ -122,20 +195,39 @@ async function main() {
   await call('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` })
 
   const evaluate = async expr => {
-    const msg = await call('Runtime.evaluate', { expression: expr, returnByValue: true })
+    const msg = await call('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })
+    if (msg.error) throw new Error(msg.error.message)
     if (msg.result?.exceptionDetails) throw new Error(msg.result.exceptionDetails.exception?.description || '評価エラー')
     return msg.result?.result?.value
   }
 
   const results = []
   // 起動待ち: 行き先の一覧が埋まるまで待つ。
+  const ready = photos ? 'typeof window.__photo==="function"' : "document.getElementById('places')?.options.length>1"
   let booted = false
-  for (let i = 0; i < 60 && !booted; i++) {
-    await sleep(3000)
-    try { booted = await evaluate(`document.getElementById('places').options.length>1`) } catch { /* 読み込み中 */ }
+  for (let i = 0; i < (photos ? 720 : 60) && !booted; i++) {
+    await sleep(photos ? 250 : 3000)
+    if (errors.length) break
+    try { booted = await evaluate(ready) } catch { /* 読み込み中 */ }
   }
   results.push(['起動してエラーが出ない', booted && errors.length === 0])
   if (errors.length) console.log('  エラー:', errors.slice(0, 3).join(' / '))
+
+  if (photos) {
+    if (!booted || errors.length) throw new Error('ゲームの起動に失敗しました')
+    fs.mkdirSync(out, { recursive: true })
+    for (const [i, point] of points.entries()) {
+      await evaluate(`window.__photo(${JSON.stringify(point)})`)
+      const shot = await call('Page.captureScreenshot', { format: 'png' })
+      if (shot.error || errors.length) throw new Error(shot.error?.message || errors[0])
+      const name = point.name.replace(/[^\p{L}\p{N}_-]/gu, '_')
+      const file = path.join(out, (i+1) + '-' + name + '.png')
+      fs.writeFileSync(file, Buffer.from(shot.result.data, 'base64'))
+      console.log(file)
+    }
+    ws.close()
+    return
+  }
 
   if (booted) {
     const has = await evaluate(`[...document.getElementById('places').options].some(o=>o.text===${JSON.stringify(label)})`)
@@ -162,9 +254,10 @@ async function main() {
     if (!pass) ok = false
   }
   ws.close()
-  chrome.kill()
-  server.close()
-  process.exit(ok ? 0 : 1)
+  process.exitCode = ok ? 0 : 1
+
 }
 
-main().catch(e => { console.error('確認できませんでした:', e.message); process.exit(1) })
+main().then(() => {
+  if (photos) console.log('合計 ' + ((performance.now()-started)/1000).toFixed(2) + ' 秒')
+}).catch(e => { console.error('確認できませんでした:', e.message); process.exit(1) })
