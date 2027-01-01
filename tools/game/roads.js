@@ -1,3 +1,4 @@
+
  baseTerrain=false
  function street([width,...points],pedestrian=false,route3=false,name=''){
  for(let i=0;i<points.length-2;i+=2){

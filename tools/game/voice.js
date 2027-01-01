@@ -83,4 +83,3 @@
  if(d<=60&&goal.label!==kengun)return say('まもなく到着です','近')
  say('目的地まであと'+Math.round(d)+'m、道なりです','直')
  }
-

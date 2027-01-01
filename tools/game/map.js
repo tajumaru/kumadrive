@@ -1,3 +1,4 @@
+
  const mapLandmarks=(data.landmarks||[]).filter(p=>p[2]!=='市立体育館前（県庁通）')
  const mapView=$('mapCanvas'),fingers=new Map()
  let zoom=1,mapX,mapN,mapScale,tap,warping=false
