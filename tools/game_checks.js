@@ -8,6 +8,14 @@ window.gameChecks = () => {
  for(const [kind,total] of Object.entries({delivery:10,bike:14,suit:16,cart:9,student:4})){
    check(kind+" の組数",walks.filter(w=>w.kind===kind).length===total)
  }
+ const waiting=walks.filter(w=>w.waitY!==undefined)
+ check('全ホームの中心から前後3mに待ち客を2人ずつ配置',platforms.length===7&&waiting.length===14&&
+   platforms.every(p=>[-3,3].every(d=>waiting.some(w=>w.range===0&&
+     Math.hypot(w.x-p.x-d*Math.cos(p.a),w.n-p.n-d*Math.sin(p.a))<.01))))
+ check('辛島町北側の分離帯に歩行経路がない',walks.every(w=>[-1,0,1].every(t=>{
+   const X=w.x+t*w.range*w.ux,N=w.n+t*w.range*w.un
+   return N<=-330||N>=-220||Math.abs(X+749.5-(N+331)*.15)>2.5
+ })))
  const a=-Math.atan2(21.8,65.8)
  check('公庫前の中央線',onPavement(-35.3,-93)&&!leftShoulder(-35.3,-93,a))
  const savedX=x,savedN=n
@@ -64,5 +72,38 @@ window.gameChecks = () => {
  checkDirection(kaga,kaga.ux,kaga.un,5)
  checkDirection(kaga,-kaga.ux,-kaga.un,3)
  check('順走から再び逆走すると減点',score===initial-10)
+ // 実際に徒歩で開き、赤点の描画と縮小後の再表示を確認する。
+ walking=true
+ wx=-740;wn=-308
+ const ctx=mapView.getContext('2d'),fill=ctx.fillRect
+ let dots=0
+ ctx.fillRect=function(...args){
+   if(this.fillStyle==='#df182d')dots++
+   return fill.apply(this,args)
+ }
+ openMap.onclick()
+ check('徒歩の現在地を中心に拡大してポートを表示',streetMap.open&&mapX===wx&&mapN===wn&&zoom>1&&dots===434)
+ dots=0
+ zoom=1
+ drawMap()
+ check('広域ではポートを非表示',dots===0)
+ streetMap.close()
+ openMap.onclick()
+ check('開き直すと現在地に戻る',mapX===wx&&mapN===wn&&zoom>1)
+ delete ctx.fillRect
+ function tapMap(X,N){
+   tap={x:mapView.clientWidth/2+(X-mapX)*mapScale,y:mapView.clientHeight/2-(N-mapN)*mapScale}
+   fingers.set(1,tap)
+   mapView.onpointerup({pointerId:1,offsetX:tap.x,offsetY:tap.y})
+ }
+ tapMap(-743.6,-332.3)
+ check('拡大地図のタップで目的地を選択',goal&&Math.hypot(goal.x+743.6,goal.n+332.3)<1)
+ $('warp').onclick()
+ tapMap(-746,-345)
+ check('拡大地図で徒歩ワープ',!streetMap.open&&Math.hypot(wx+746,wn+345)<1)
+ warping=false
+ streetMap.close()
+ walking=false
+ zoom=1
  return checks
 }
