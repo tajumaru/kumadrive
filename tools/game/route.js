@@ -4,9 +4,8 @@
  resetControls()
  steer=0
  if(goal)route()
- zoom=1
  streetMap.showModal()
- mapMode(false)
+ mapMode(false,true)
  }
  const kengun='健軍（ピアクレス）'
  const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],[jikei.x,jikei.n,jikei.name],

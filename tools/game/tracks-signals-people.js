@@ -1,5 +1,15 @@
  // 線路の各区間に始点からの距離を付け、同じ線上で車体を動かす。
- const rails=[]
+ const rails=[],platforms=[]
+ // 辛島町は線路の収録外。地図の電停位置を中心に、上下線に沿う短いホームを置く。
+ {
+ const [x,n]=data.landmarks.find(p=>p[2]==='辛島町')
+ const a=Math.atan2(57.5,9),base=ground(x,n),put=local([x,n,a],base)
+ put(0,.18,0,12,.36,1.6,0xaaa79e)
+ for(const side of [-1,1])put(0,.38,side*.65,12,.04,.18,0xffca2c)
+ put(0,1.4,0,.12,2.8,.12,0x405961)
+ stopPanel('辛島町',x,n,a,base,2.8)
+ platforms.push({x,n,a,base})
+ }
  const {shinmachi,kengunTracks,tramStops,downtownStops}=data.tram
  // B系統の上下線。OSM 24926099,342293984,342293983 / 996245121,996245122,996245120
  // OSM 水前寺線・健軍線。水道町は既存の上下線の端につなぐ。
@@ -8,6 +18,7 @@
  for(const [line,i] of [[kengunTracks[0],91],[kengunTracks[1],60]]){
  const [x,n]=line[i],[e,b]=line[i+1],a=Math.atan2(b-n,e-x)
  const base=ground(x,n),stop=local([x,n,a],base)
+ platforms.push({x:x-2.4*Math.sin(a),n:n+2.4*Math.cos(a),a,base})
  stop(0,.18,-2.4,20,.36,1.55,0xa8a59d)
  stop(0,.38,-1.8,20,.04,.24,0xffc32d)
  for(const u of [-6,0,6])stop(u,1.8,-3,.14,3,.14,0x394d55)
@@ -20,6 +31,7 @@
  // OSM の停車点。西行き通町筋は従来の線路の直線区間内にある。
  function tramPlatform(x,n,a,label){
  const base=ground(x,n),put=local([x,n,a],base)
+ platforms.push({x:x-2.42*Math.sin(a),n:n+2.42*Math.cos(a),a,base})
  const metal=0x405961
  put(0,.18,-2.42,22,.36,1.65,0xaaa79e)
  put(0,.38,-1.8,22,.04,.26,0xffca2c)
@@ -53,7 +65,8 @@
  if(extension>=0&&tramStops[extension].includes(i-1))stations.push(length)
  if(downtown)for(const [e,b,label] of downtown){
  const t=((e-x)*dx+(b-n)*dn)/(len*len)
- if(t<0||t>=1||Math.hypot(e-x-t*dx,b-n-t*dn)>1)continue
+ // 通町筋の継ぎ目では丸め誤差で終点も拾うため、次の区間の始点だけを使う。
+ if(t<0||t>=1-1e-9||Math.hypot(e-x-t*dx,b-n-t*dn)>1)continue
  stations.push(length+t*len)
  tramPlatform(x+t*dx,n+t*dn,Math.atan2(dn,dx),label)
  }
@@ -264,7 +277,7 @@
  put(0,.009,-z,.14,.015,2.7,0xfff7de)
  }
  scene.add(bulbs)
- await sidewalks(rails)
+ await sidewalks(rails,platforms)
  const clothes=[0xe54745,0x225bb5,0xffb31a,0x078679,0xa14b98,0xffeee1]
  // 横断歩道は信号の位置と向きで選び、渡る道路の信号を参照する。
  const crossings=data.crossings.map(i=>stops[i]).filter(s=>s.crossing)
@@ -378,6 +391,10 @@
  // 普通の歩行者は遠くでは前回の4部品をそのまま使う。
  if(painted&&!kind&&(s.x-(walking?wx:x))**2+(s.n-(walking?wn:n))**2>180**2){
  i++;blocks+=4;continue
+ }
+ if(s.waitY!==undefined){
+ person(i++,s.x,s.n,s.waitY,s.angle,false,kind)
+ continue
  }
  const speed=kind==='bike'||kind==='delivery'?3.4:kind==='suit'?1.75:kind==='cart'?1.22:1.32
  const pause=kind==='delivery'?4:kind==='cart'?2:0

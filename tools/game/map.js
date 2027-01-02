@@ -2,12 +2,18 @@
  const mapLandmarks=(data.landmarks||[]).filter(p=>p[2]!=='市立体育館前（県庁通）')
  const mapView=$('mapCanvas'),fingers=new Map()
  let zoom=1,mapX,mapN,mapScale,tap,warping=false
- function mapMode(warp){
+ function mapMode(warp,recenter=false){
  warping=walking&&warp
  $('warp').hidden=!walking
  $('warp').textContent=warping?'目的地選択に戻る':'徒歩ワープ'
  $('warpHint').hidden=!warping
  $('navigation').hidden=warping
+ if(recenter){
+ mapX=walking?wx:x
+ mapN=walking?wn:n
+ const w=mapView.clientWidth,h=mapView.clientHeight
+ zoom=T.MathUtils.clamp(Math.min(w,h)/320/fitScale(w,h),1,64)
+ }
  drawMap()
  }
  $('warp').onclick=()=>mapMode(!warping)
@@ -57,6 +63,9 @@
  if(!warping)return selectGoal(X,N)
  if(walking&&X>=west&&X<=east&&N>=south&&N<=north)warpTo(X,N)
  }
+ function fitScale(w,h){
+ return Math.min((w-28)/(east-west),(h-28)/(north-south))
+ }
  function drawMap(){
  const canvas=$('mapCanvas'),w=canvas.clientWidth,h=canvas.clientHeight
  const ratio=Math.min(devicePixelRatio,2)
@@ -64,13 +73,13 @@
  canvas.height=h*ratio
  const ctx=canvas.getContext('2d')
  ctx.scale(ratio,ratio)
- const scale=mapScale=zoom*Math.min((w-28)/(east-west),(h-28)/(north-south))
- function centerAxis(value,min,max,size){
- const margin=Math.min((max-min)/2,(size-28)/(2*scale))
+ const scale=mapScale=zoom*fitScale(w,h)
+ function centerAxis(value,min,max){
+ const margin=zoom===1?(max-min)/2:0
  return T.MathUtils.clamp(value??(min+max)/2,min+margin,max-margin)
  }
- mapX=centerAxis(mapX,west,east,w)
- mapN=centerAxis(mapN,south,north,h)
+ mapX=centerAxis(mapX,west,east)
+ mapN=centerAxis(mapN,south,north)
  const X=e=>w/2+(e-mapX)*scale
  const Y=n=>h/2-(n-mapN)*scale
  ctx.lineCap='round'
@@ -154,7 +163,7 @@
  ctx.fillText('P',X(e),Y(b))
  }
  ctx.fillStyle='#df182d'
- for(const [e,b] of ports)ctx.fillRect(X(e)-2,Y(b)-2,4,4)
+ if(Math.min(w,h)/scale<=500)for(const [e,b] of ports)ctx.fillRect(X(e)-2,Y(b)-2,4,4)
  if(walking||borrowed){
  const {x,n}=borrowed||{x:car.position.x,n:-car.position.z}
  ctx.fillStyle='#0754ad'
@@ -164,6 +173,7 @@
  }
  ctx.translate(X(walking?wx:x),Y(walking?wn:n))
  ctx.rotate(walking?-heading:-yaw)
+ ctx.scale(1.4,1.4)
  ctx.beginPath()
  ctx.moveTo(0,-11)
  ctx.lineTo(8,9)

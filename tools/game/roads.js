@@ -138,7 +138,25 @@
  return Math.abs(ux*s.ux+un*s.un)>.85&&side>s.r&&distanceSquared(s,X,N)<(s.r+3)**2
  })
  }
- async function sidewalks(rails){
+ async function sidewalks(rails,platforms){
+ const displaced=[],sidewalkRuns=[]
+ const railCells=indexStreets(rails)
+ // 日本の左側通行。分かれた上下線の右側と、並行する線路側は歩く候補から外す。
+ function medianSide(s,side){
+ if(side===1&&s.oneway&&nearbySegments(streetCells,s,s.r+16).some(b=>
+ b.oneway&&s.ux*b.ux+s.un*b.un<-.94&&alongside(b,12)))return true
+ return nearbySegments(railCells,s,s.r+6).some(b=>
+ Math.abs(s.ux*b.ux+s.un*b.un)>.94&&alongside(b,5))
+ function alongside(b,gap){
+ const dx=b.x-s.x,dn=b.n-s.n
+ const start=dx*s.ux+dn*s.un,end=start+b.len*(s.ux*b.ux+s.un*b.un)
+ const lo=Math.max(0,Math.min(start,end)),hi=Math.min(s.len,Math.max(start,end))
+ if(hi<=lo)return false
+ const t=((lo+hi)/2-start)/(end-start)
+ const offset=side*((dx+t*b.len*b.ux)*s.un-(dn+t*b.len*b.un)*s.ux)
+ return offset>s.r&&offset<s.r+b.r+gap
+ }
+ }
  const planted=[],pending=[],spaces=[]
  // 同じ歩道の中で縁石側、前後の順に空きを探す。半径に壁との余白を加える。
  function streetTree(s,put,at,start,end,color,planter){
@@ -272,6 +290,7 @@
  const pad=b.r+.51
  spans.push({b,lo:Math.min(u,u+du)-pad,hi:Math.max(u,u+du)+pad})
  }
+ const inside=medianSide(s,side)
  let begin=0
  const candidates=[]
  for(let i=0;i<=count;i++){
@@ -285,6 +304,7 @@
  if(length>12){
  const d=begin+length/2
  const x=s.x+s.ux*d+side*s.un*(s.r+.8),n=s.n+s.un*d-side*s.ux*(s.r+.8)
+ if(!inside&&s.r>=3)sidewalkRuns.push({x,n,s,length})
  // 地区・固定配置の照合は従来の0.8m地点。歩く列は縁石と建物側の端の間に分散する。
  function addWalk(kind,X,N,range){
  const margin=kind==='student'?.58:kind==='suit'?.44:kind==='delivery'?.4:.32
@@ -293,6 +313,7 @@
  let shift=inner+(outer-inner)*fraction-.8
  // 建物に近い列では元の位置に向けて戻す。
  while(Math.abs(shift)>.01&&nearBuilding(X+side*s.un*shift,N-side*s.ux*shift,.4))shift/=2
+ if(inside)displaced.push(walks.length)
  walks.push({kind,x:X+side*s.un*shift,n:N-side*s.ux*shift,angle:s.angle,ux:s.ux,un:s.un,range})
  }
  const target=population.fixed.find(([X,N])=>Math.abs(X-x)<1&&Math.abs(N-n)<1)
@@ -344,6 +365,34 @@
  begin=(i+1)*step
  }
  }
+ }
+ // 人数と服装は保ったまま、同じ人を最寄りの歩道へ移す。
+ const occupied=walks.filter((_,i)=>!displaced.includes(i))
+ for(const i of displaced){
+ const w=walks[i]
+ let best=Infinity,spot
+ for(const {x,n,s,length} of sidewalkRuns){
+ if(Math.hypot(x-w.x,n-w.n)>best+length/2)continue
+ for(let d=0;d<=length/2-4;d+=4)for(const offset of d?[-d,d]:[0]){
+ const X=x+s.ux*offset,N=n+s.un*offset,dist=Math.hypot(X-w.x,N-w.n)
+ if(dist>=best||nearBuilding(X,N,.4)||occupied.some(p=>(p.x-X)**2+(p.n-N)**2<9))continue
+ best=dist
+ spot={x:X,n:N,angle:s.angle,ux:s.ux,un:s.un,range:Math.min(w.range,length/2-2-d)}
+ }
+ }
+ Object.assign(w,spot)
+ occupied.push(w)
+ }
+ // ホーム中央の柱を避け、普通の人だけを待ち客にする。
+ for(const {x,n,a,base} of platforms)for(const u of [-3,3]){
+ const X=x+u*Math.cos(a),N=n+u*Math.sin(a)
+ let best=Infinity,person
+ for(const w of walks){
+ if(w.kind||w.waitY!==undefined)continue
+ const dist=(w.x-X)**2+(w.n-N)**2
+ if(dist<best){best=dist;person=w}
+ }
+ Object.assign(person,{x:X,n:N,angle:Math.PI+a,range:0,waitY:base+.36-ground(X,N)})
  }
  // 区間全体が壁に重なる場合だけ、近くの別の歩道の空きへ移す。
  for(const tree of pending){
