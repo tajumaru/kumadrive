@@ -24,3 +24,7 @@ invalid(r=>r.people.crossings.push(r.people.crossings[0]),/crossings 重複/)
 invalid(r=>r.details.push({...r.details[0]}),/details.json 重複/)
 invalid(r=>r.tram.tramStops[0].push(r.tram.kengunTracks[0].length-1),/tramStops 対象なし/)
 invalid(r=>r.tram.downtownStops[0][0][0]=99999,/downtownStops 対象なし/)
+const repeated=structuredClone(records)
+const rise=repeated.bridges[0].approach.rise
+rise[1]=rise[0]
+assert.throws(()=>shape(repeated),/同じ地点/)

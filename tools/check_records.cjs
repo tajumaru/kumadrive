@@ -54,12 +54,32 @@ function shape({buildings:b,details,signals:s,signs,people:p,ports,tram,bridges,
   for(const line of tram.downtownStops)for(const r of line)assert(Array.isArray(r)&&r.length===3,'tram.json downtownStops')
   for(const row of bridges){
     const path='bridges.json'
-    keys(path,row,'name from to width height panels inset steel stone','fork')
+    keys(path,row,'name from to width height panels inset steel stone','fork approach')
     numbers(path,row.from,2)
     numbers(path,row.to,2)
     assert([row.width,row.height,row.panels,row.inset].every(v=>Number.isFinite(v)&&v>0)&&Number.isInteger(row.panels),path)
     assert(2*row.inset<Math.hypot(row.from[0]-row.to[0],row.from[1]-row.to[1]),path)
     for(const color of [row.steel,row.stone])assert(/^#[0-9a-f]{6}$/i.test(color),path)
+    if(row.approach){
+      const a=row.approach
+      keys(path,a,'rise brick rail fence hedges trees poles','parking')
+      numbers(path,a.brick,4)
+      for(const [key,size] of Object.entries({rise:3,rail:2,fence:2,hedges:4,trees:2,poles:2})){
+        assert(Array.isArray(a[key])&&a[key].length>=2,path)
+        a[key].forEach((p,i)=>{
+          numbers(path,p,size)
+          if(key==='rise'||key==='rail'||key==='fence'){
+            const q=a[key][i-1]
+            assert(!q||p[0]!==q[0]||p[1]!==q[1],path+' 同じ地点が連続しています')
+          }
+        })
+      }
+      if(a.parking){
+        numbers(path,a.parking,a.parking.length)
+        for(const i of a.parking.slice(3))assert(Number.isInteger(i)&&i>=0&&i<a.parking[2],path)
+        assert(Number.isInteger(a.parking[2])&&a.parking[2]>0,path)
+      }
+    }
     if(row.fork){
       keys(path,row.fork,'road island')
       const {road,island}=row.fork
