@@ -23,7 +23,8 @@ function shape({buildings:b,details,signals:s,signs,people:p,ports,tram,verify_p
     numbers('buildings.json',row,row.length)
   }
   details.forEach((d,i)=>{
-    keys('details.json['+i+']',d,'name x n style','nextX floors stone main doors sideSign width')
+    keys('details.json['+i+']',d,'name x n style','nextX floors stone main doors sideSign width bay')
+    if(Object.hasOwn(d,'bay'))numbers('details.json bay',d.bay,3)
     d.doors?.forEach(r=>numbers('details.json doors',r,4))
   })
   keys('signals.json',s,'departure exceptions positions omit')

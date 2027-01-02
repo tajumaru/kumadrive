@@ -571,6 +571,7 @@
  }
  // 水道町、サクラマチ南、熊本城方面（電車通り沿い）。各枠の奥が前方。
  const bays=[[-24.55,-6.76,1.255],[-838.21,-304.25,-.21],[-548.82,135.75,.863]]
+ for(const {bay} of data.details)if(bay)bays.push(bay)
  const halfW=2.5,halfD=3
  for(const bay of bays){
  const [e,b,a]=bay,put=local(bay)

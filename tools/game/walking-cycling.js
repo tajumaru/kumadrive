@@ -56,7 +56,7 @@
  bike.visible=active
  walker.visible=walking||active
  $('gas').textContent=active?'▲ こぐ':'▲ アクセル'
- drive.setAttribute('aria-label',active?'上でこぐ、下で止まる':carLabel)
+ drive.setAttribute('aria-label',active?'上でこぐ、下で止まる、下に倒し続けて後退':carLabel)
  board.textContent=active?'返す':walking?'乗る':'降りる'
  document.body.classList.toggle('walking',walking)
  $('closeMap').textContent=walking?'歩行に戻る':'運転に戻る'

@@ -19,6 +19,37 @@ window.gameChecks = () => {
  const a=-Math.atan2(21.8,65.8)
  check('公庫前の中央線',onPavement(-35.3,-93)&&!leftShoulder(-35.3,-93,a))
  const savedX=x,savedN=n
+ const savedYaw=yaw,savedStart=start
+ for(const hospital of [fukuda,center,jikei]){
+   const bay=data.details.find(d=>d.name===hospital.name&&d.bay)?.bay
+   check(hospital.name+'の地図に P',parkingPlaces.includes(bay))
+   if(!bay)continue
+   ;[x,n,yaw]=bay
+   const e=x+8*Math.sin(yaw),b=n-8*Math.cos(yaw)
+   check(hospital.name+'の道路から駐車枠まで進入',contains(roads,e,b)&&
+     Math.hypot(x-hospital.x,n-hospital.n)<25&&!hitsWall(e,b,x,n,yaw,false))
+   v=0
+   board.onclick()
+   check(hospital.name+'で降りて歩ける',walking&&canWalk(wx,wn)&&canWalk(wx+Math.cos(yaw),wn+Math.sin(yaw)))
+   board.onclick()
+   check(hospital.name+'で再乗車',!walking)
+ }
+ x=-51;n=-94;yaw=Math.PI/2;v=2;borrowed={}
+ held.add('a');updateDrive()
+ let beforeWall
+ for(let i=0;i<30&&v>0;i++){
+   beforeWall=x
+   moveVehicle(.05,last,false)
+ }
+ check('自転車が壁の前で止まり少し戻る',v===0&&x>beforeWall&&!hitsWall(x,n,x,n,yaw,true))
+ const stopped=x
+ held.clear();held.add('b');updateDrive()
+ for(let i=0;i<6;i++)moveVehicle(.05,last,false)
+ check('短いブレーキでは後退しない',v===0&&x===stopped)
+ for(let i=0;i<30;i++)moveVehicle(.05,last,false)
+ check('自転車で壁から後退できる',v<0&&x>stopped+1)
+ resetControls()
+ borrowed=null;v=brake=0;start=savedStart;yaw=savedYaw;x=savedX;n=savedN;boundaryMessage=''
  x=-35.3;n=-93
  check('中央線から北行き・南行きの左端に寄せる道路選択',travelRoad(-Math.sin(a),Math.cos(a))?.un>0&&travelRoad(Math.sin(a),-Math.cos(a))?.un<0)
  x=savedX;n=savedN
