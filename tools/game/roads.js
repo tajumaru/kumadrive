@@ -205,7 +205,22 @@
  }
  }
  if(length>.2){
- put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,0xbbada0,paving)
+ const X=s.x-z*s.ux,N=s.n-z*s.un
+ const kuhonji=s.r===5&&X>320&&X<550&&Math.abs(X+N-150)<30
+ put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,kuhonji?0xb56f60:0xbbada0,paving)
+ // 水道町から公庫まで。上下線とも左が歩道。交差点で分割した区間だけを使う。
+ if(s.name==='国道3号'&&side<0&&N>-139&&N<0){
+ if(s.un<0)put(-s.r+.62,.006,z,1.08,.012,length,0x597e99,paving)
+ for(let d=begin+7;d<begin+length-4;d+=14){
+ const t=-s.r-.68
+ if(nearBuilding(s.x+d*s.ux+t*s.un,s.n+d*s.un-t*s.ux,.5))continue
+ put(t,1.9,-d,.28,3.8,.28,0x725843)
+ put(t,4.8,-d,3.6,5.1,3.6,0x386443,leaf)
+ put(t,6.7,-d,2.6,3.2,2.6,0x497b4b,leaf)
+ }
+ for(let d=begin+1;d<begin+length-1;d+=3)
+ put(2.85,.008,-d,.32,.016,1.55,0xf4f2e7,paving)
+ }
  if(s.route3)put(side*(s.r-.24),.009,z,.15,.015,length,0xffffff,paving)
  put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
  if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)

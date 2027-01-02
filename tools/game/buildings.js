@@ -329,6 +329,10 @@
  front(i,1.9,0,.18,3.8,.24,bronze)
  front(i,(11.6+h)/2,0,.32,h-11.6,.28,stone)
  }
+ // 庇の下のガラス入口
+ front(0,1.65,.18,5.8,3.3,.12,0x466378)
+ for(const u of [-2.9,0,2.9])front(u,1.65,.28,.13,3.3,.15,bronze)
+ front(0,3.3,.28,6,.15,.15,bronze)
  front(0,3.8,.8,7,.24,1.8,bronze)
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=160
@@ -424,6 +428,32 @@
  for(const offset of [-1,1])front(u+offset,y,-.15,1.25,2.7,.34,glass)
  }
  const angle=Math.atan2(dn,dx)
+ // 鶴屋前の乗り場。弧に沿う短い梁を一つの形にまとめて繰り返す。
+ const opening=new T.BufferGeometry(),points=[],indices=[]
+ for(let i=0;i<=10;i++){
+ const u=i-5,y=5.6-.084*u*u,k=i*4
+ points.push(u,y,0,u,6,0,u,y,.5,u,6,.5)
+ if(i)indices.push(k-4,k-3,k,k,k-3,k+1,k-2,k+2,k-1,k-1,k+2,k+3,k-4,k,k-2,k-2,k,k+2)
+ }
+ opening.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ opening.setIndex(indices)
+ opening.computeVertexNormals()
+ front(56,6,-2.1,70,.36,4.2,ivory)
+ front(56,.08,-2.5,70,.14,5,0x996f60,paving)
+ for(let u=21;u<=91;u+=10){
+ front(u,1.9,-3.9,.78,3.8,.8,stone)
+ if(u<91)front(u+5,0,-4.2,1,1,1,ivory,opening)
+ }
+ for(const u of [36,66]){
+ front(u,1.55,-4,.12,3,.12,0x465655)
+ stopPanel('通町筋',x+u*Math.cos(angle)-4*Math.sin(angle),n+u*Math.sin(angle)+4*Math.cos(angle),angle+Math.PI,foundation,2.9)
+ }
+ front(47,.91,-3.9,.88,1.6,.64,0xc52420)
+ front(47,1.45,-4.23,.57,.12,.04,0x452e29)
+ for(const u of [44,53,74,84]){
+ front(u,.4,-3.8,1.6,.55,.7,stone)
+ front(u,1,-3.8,1.7,1.1,.85,0x427344,leaf)
+ }
  function storeName(u,y,z,width){
  namePanel('鶴屋',x+u*Math.cos(angle)-z*Math.sin(angle),n+u*Math.sin(angle)+z*Math.cos(angle),angle+Math.PI,foundation,y,width,width*.45).material.fog=false
  }
