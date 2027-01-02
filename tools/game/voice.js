@@ -56,6 +56,7 @@
  const p=route()
  $('guide').hidden=false
  $('actions').hidden=false
+ if(!Number.isFinite(p.dist))return say('経路が見つかりません','外')
  const d=Math.max(p.dist,gap({x,n},goal))
  if(d<=15){
  clearRoute()

@@ -398,7 +398,13 @@
  if(!painted||mesh.instanceMatrix.updateRanges.length)mesh.instanceMatrix.needsUpdate=true
  painted=true
  }
- let elapsed,notice,score
+ let elapsed,notice,score,noticeText
+ function deduct(reason,points){
+ score-=points
+ notice=elapsed+1.6
+ noticeText=reason+' −'+points
+ $('score').textContent=score+'点'
+ }
  function forward(stop,p){
  return (p.x-stop.x)*stop.ux+(p.n-stop.n)*stop.un+stop.line
  }
@@ -429,8 +435,7 @@
  housings.instanceMatrix.needsUpdate=bulbs.instanceMatrix.needsUpdate=true
  }
  if(v>0&&aligned&&phase===2&&forward(stop,previous)<=0&&forward(stop,nose)>0&&Math.abs(side)<=stop.r){
- score-=10;notice=elapsed+1.6
- $('score').textContent=score+'点'
+ deduct('赤信号',10)
  }
  }
  // 遠くの横断者も従来と同じ時刻・位置に保つ。

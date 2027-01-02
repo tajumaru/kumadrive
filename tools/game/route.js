@@ -23,13 +23,15 @@
  const nodes=new Map()
  function node(x,n){
  const key=Math.round(x*10)+','+Math.round(n*10)
- if(!nodes.has(key))nodes.set(key,{x,n,links:[],roads:[]})
+ if(!nodes.has(key))nodes.set(key,{x,n,links:[],roads:[],incoming:[]})
  return nodes.get(key)
  }
  for(const s of roads){
  const a=node(s.x,s.n),b=node(s.x+s.len*s.ux,s.n+s.len*s.un)
  a.roads.push(s)
  b.roads.push(s)
+ b.incoming.push(a)
+ if(!s.oneway)a.incoming.push(b)
  a.links.push(b)
  b.links.push(a)
  s.ends=[a,b]
@@ -60,12 +62,12 @@
  const d=b.dist+gap(a,b)
  if(d<a.dist){a.dist=d;a.next=b;queue.add(a)}
  }
- for(const a of goal.road.ends)relax(a,goal)
+ for(const a of goal.road.ends)if(!goal.road.oneway||a===goal.road.ends[0]||gap(a,goal)<.01)relax(a,goal)
  while(queue.size){
  let a
  for(const b of queue)if(!a||b.dist<a.dist)a=b
  queue.delete(a)
- for(const b of a.links)relax(b,a)
+ for(const b of a.incoming)relax(b,a)
  }
  silence()
  spoken=''
@@ -79,7 +81,9 @@
  function route(){
  const p=snap(x,n,true)
  const [a,b]=p.road.ends
- let next=p.road===goal.road?goal:a.dist+gap(a,p)<=b.dist+gap(b,p)?a:b
+ const direct=p.road===goal.road&&(!p.road.oneway||gap(a,p)<=gap(a,goal))
+ let next=direct?goal:!p.road.oneway&&a.dist+gap(a,p)<=b.dist+gap(b,p)?a:b
+ if(!Number.isFinite(next.dist)){path=[];p.dist=Infinity;return p}
  p.dist=gap(p,next)+next.dist
  path=[p]
  for(;next;next=next.next)if(gap(path[path.length-1],next)>.01)path.push(next)

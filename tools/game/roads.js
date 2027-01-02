@@ -1,11 +1,11 @@
 
  baseTerrain=false
- function street([width,...points],pedestrian=false,route3=false,name=''){
+ function street([width,...points],pedestrian=false,route3=false,name='',directions=[]){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
  if(!len)continue
  const angle=Math.atan2(-dx,dn),put=local([x,n,angle])
- const segment={name,route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
+ const segment={oneway:directions.includes(i),name,route3,x,n,ux:dx/len,un:dn/len,len,r:width/2,angle}
  if(pedestrian){
  segment.upper=points[1]>points.at(-1)
  segment.setback=i===points.length-4?(points[1]<N?9:13):0
@@ -29,7 +29,7 @@
 
  }
  }
- data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i]))
+ data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i],data.oneway[i]))
  // 32m 四方に区切り、斜めの道の角と端の余白まで含めて登録する。
  const cell=v=>Math.floor(v/32)
  function indexStreets(segments){
@@ -65,16 +65,31 @@
  if(segments===roads)segments=streetCells.get(cell(x)+','+cell(n))||[]
  return segments.some(s=>distanceSquared(s,x,n)<=s.r*s.r)
  }
- function updateStreet(){
+ let wrongMeters=0,clearMeters=0
+ function checkDirection(s,ux,un,meters){
+ if(meters<=0)return
+ const dot=s&&ux*s.ux+un*s.un
+ if(s?.oneway&&dot<-.8){
+ clearMeters=0
+ const before=wrongMeters
+ wrongMeters+=meters
+ if(before<3&&wrongMeters>=3)deduct('一方通行を逆走',5)
+ }else if(!s?.oneway||dot>.8){
+ clearMeters+=meters
+ if(clearMeters>=5||wrongMeters<3)wrongMeters=0
+ }
+ }
+ function updateStreet(meters=0){
  const ux=-Math.sin(yaw),un=Math.cos(yaw)
- let best=Infinity,name=''
+ let best=Infinity,current,name=''
  for(const s of streetCells.get(cell(x)+','+cell(n))||[]){
  const d=distanceSquared(s,x,n)
  if(d>s.r*s.r)continue
  // 交差点では車の向きに近い道を優先。無名の道も同じ条件で選ぶ。
  const cost=d/(s.r*s.r)+2*(ux*s.un-un*s.ux)**2
- if(cost<best){best=cost;name=s.name}
+ if(cost<best){best=cost;current=s;name=s.name}
  }
+ if(meters>0)checkDirection(current,ux,un,meters)
  // 上下線の間の市電軌道も走行可能。
  if(best===Infinity&&contains(rails,x,n))name=x>64||x<-440?'電車通り':'通町筋'
  if(best===Infinity&&onMedian(x,n))name='国道3号'

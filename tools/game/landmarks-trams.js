@@ -346,6 +346,42 @@
  tower(53,13,1,2,0x172639)
  }
  }
+ // 一方通行の入口は横から矢印が見え、出口は逆向きの車に赤い面が見える。
+ function directionSigns(){
+ for(const s of roads){
+ if(!s.oneway||s.r>4.5||s.len<9)continue
+ for(const exit of [false,true]){
+ const x=s.x+(exit?s.len*s.ux:0),n=s.n+(exit?s.len*s.un:0)
+ const crossing=(streetCells.get(cell(x)+','+cell(n))||[]).filter(b=>
+ Math.abs(s.ux*b.un-s.un*b.ux)>.45&&distanceSquared(b,x,n)<.04)
+ if(!crossing.length)continue
+ const inset=Math.max(...crossing.map(b=>b.r))+1
+ if(inset>=s.len/2)continue
+ const d=exit?s.len-inset:inset,side=(exit?1:-1)*(s.r+.42)
+ const X=s.x+d*s.ux+side*s.un,N=s.n+d*s.un-side*s.ux
+ if(nearBuilding(X,N,.35)||contains(roads,X,N))continue
+ const angle=s.angle+(exit?Math.PI:Math.PI/2)
+ const put=local([X,N,angle])
+ put(0,1.38,0,.075,2.76,.075,0x949da5)
+ if(exit){
+ for(let i=-6;i<=6;i++){
+ const w=2*Math.sqrt(.39**2-(i*.058)**2)
+ put(0,2.68+i*.058,.06,w,.06,.065,0x949da5)
+ put(0,2.68+i*.058,.095,w,.06,.01,0xe12c2c)
+ }
+ put(0,2.68,.108,.54,.135,.015,0xffffff)
+ }else{
+ put(0,2.68,0,1.22,.48,.085,0xffffff)
+ for(const face of [-1,1]){
+ put(0,2.68,face*.048,1.17,.43,.02,0x0754bf)
+ put(-.14,2.68,face*.065,.72,.12,.02,0xffffff)
+ for(let i=0;i<9;i++)put(.2+i*.036,2.68,face*.065,.038,.34-i*.037,.02,0xffffff)
+ }
+ }
+ }
+ }
+ }
+ directionSigns()
  for(const {signal:[east,north,a],before,street,area,height=5} of data.signs.streets){
  const {ux,un,r}=stops.find(s=>s.x===east&&s.n===north&&s.a===a)
  const x=east-ux*before-un*(r+1),n=north-un*before+ux*(r+1)
