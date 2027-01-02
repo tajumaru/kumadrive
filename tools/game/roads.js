@@ -154,6 +154,37 @@
  }
  }
  medianCells=indexStreets([...median.values()].flat().filter(s=>s.r<7))
+ // 電車通りの通町筋〜水道町。上下線とも進行方向の左端に描く。
+ const busCanvas=document.createElement('canvas')
+ busCanvas.width=256
+ busCanvas.height=1024
+ const busInk=busCanvas.getContext('2d')
+ busInk.fillStyle='white'
+ busInk.textAlign='center'
+ busInk.textBaseline='middle'
+ busInk.font='bold 222px sans-serif'
+ Array.from('バス専用').forEach((letter,i)=>busInk.fillText(letter,128,128+i*256))
+ const busMap=new T.CanvasTexture(busCanvas)
+ busMap.anisotropy=4
+ const busPaint=new T.MeshBasicMaterial({map:busMap,transparent:true,depthWrite:false})
+ function busLane(s,put,begin,length){
+ const offset=1.65-s.r
+ put(offset,.005,-begin-length/2,3.2,.01,length,0xa7574b,paving)
+ put(offset+1.55,.014,-begin-length/2,.12,.008,length,0xfaf6ed,paving)
+ if(length<18)return
+ const label=new T.Mesh(new T.PlaneGeometry(1.6,8,2,8),busPaint)
+ label.rotation.order='YXZ'
+ label.rotation.set(-Math.PI/2,s.angle,0)
+ const d=begin+length/2
+ label.position.set(s.x+d*s.ux+offset*s.un,.025,-s.n-d*s.un+offset*s.ux)
+ label.updateMatrix()
+ const vertices=label.geometry.attributes.position
+ for(let i=0;i<vertices.count;i++){
+ const p=new T.Vector3().fromBufferAttribute(vertices,i).applyMatrix4(label.matrix)
+ vertices.setZ(i,ground(p.x,-p.z))
+ }
+ scene.add(label)
+ }
  // 横から入る道の歩道も上下線の間には作らない。
  const paths=indexStreets(surfaces.concat(malls,rails))
  for(const s of surfaces){
@@ -206,6 +237,12 @@
  }
  if(length>.2){
  const X=s.x-z*s.ux,N=s.n-z*s.un
+ if(side<0&&s.name==='通町筋'&&s.r===5&&Math.abs(s.ux)>.8){
+ // 通町筋の停留所付近から水道町交差点の手前まで。道路の分割位置に依存させない。
+ const from=(-37-s.x)/s.ux,to=(85-s.x)/s.ux
+ const start=Math.max(begin,Math.min(from,to)),end=Math.min(i*step,Math.max(from,to))
+ if(end>start)busLane(s,put,start,end-start)
+ }
  const kuhonji=s.r===5&&X>320&&X<550&&Math.abs(X+N-150)<30
  put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,kuhonji?0xb56f60:0xbbada0,paving)
  // 水道町から公庫まで。上下線とも左が歩道。交差点で分割した区間だけを使う。
