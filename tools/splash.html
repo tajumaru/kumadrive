@@ -5,6 +5,7 @@
   <button id="startGame" disabled>スタート</button></div>
 </dialog>
 <style>
+#updateGame{position:fixed;inset:0;margin:auto;width:min(90%,360px);height:104px;font-size:22px;line-height:1.6;background:#bdff47;color:#071526;box-shadow:0 4px 16px #0009;z-index:10}
 #loading{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border-radius:0;background:#103561;text-align:center}
 #loading img{display:block;width:100%;height:100%;object-fit:contain}
 #loading div{position:absolute;bottom:max(2%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(82%,300px);background:#0c1c30ed;border-radius:17px;padding:8px 14px 12px}
@@ -16,4 +17,14 @@
 <script type="text/javascript">
   document.getElementById('loading').oncancel=e=>e.preventDefault()
   document.getElementById('loading').showModal()
+  if(location.protocol==='https:' || location.protocol==='http:'){
+    fetch('version.json',{cache:'no-store'}).then(response=>response.ok ? response.json() : null).then(data=>{
+      if(!Number.isInteger(data?.version) || data.version<={{version}})return
+      const button=document.createElement('button')
+      button.id='updateGame'
+      button.innerText='新しい版があります\n押すと読み直します'
+      button.onclick=()=>location.reload()
+      ;(document.getElementById('loading') || document.body).append(button)
+    }).catch(()=>{}) // 通信できなくてもそのまま遊べる
+  }
 </script>

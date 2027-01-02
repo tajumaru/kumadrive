@@ -39,8 +39,10 @@ for path in sys.argv[1:]:
 })
 check('誤った記録を検出',()=>run(process.execPath,'tools/test_records.cjs'))
 check('作り直しと全項目の一致',()=>{
+  const published=fs.readFileSync('version.json','utf8')
   const before=fs.readFileSync('index.html')
   run(process.execPath,'tools/build_game.cjs')
+  assert.equal(published,fs.readFileSync('version.json','utf8'),'公開用の版番号を更新しました')
   if(!before.equals(fs.readFileSync('index.html')))throw Error('index.html を更新しました。差分を確認してください')
 })
 check('版番号',()=>{
