@@ -353,20 +353,8 @@
  }
  }
  // 一方通行の入口は横から矢印が見え、出口は逆向きの車に赤い面が見える。
- function directionSigns(){
- for(const s of roads){
- if(!s.oneway||s.r>4.5||s.len<9)continue
- for(const exit of [false,true]){
- const x=s.x+(exit?s.len*s.ux:0),n=s.n+(exit?s.len*s.un:0)
- const crossing=(streetCells.get(cell(x)+','+cell(n))||[]).filter(b=>
- Math.abs(s.ux*b.un-s.un*b.ux)>.45&&distanceSquared(b,x,n)<.04)
- if(!crossing.length)continue
- const inset=Math.max(...crossing.map(b=>b.r))+1
- if(inset>=s.len/2)continue
- const d=exit?s.len-inset:inset,side=(exit?1:-1)*(s.r+.42)
- const X=s.x+d*s.ux+side*s.un,N=s.n+d*s.un-side*s.ux
- if(nearBuilding(X,N,.35)||contains(roads,X,N))continue
- const angle=s.angle+(exit?Math.PI:Math.PI/2)
+ const visibleSigns=data.directionSigns.filter(({x,n})=>!onPavement(x,n)&&!nearBuilding(x,n,.45))
+ for(const {x:X,n:N,angle,exit} of visibleSigns){
  const put=local([X,N,angle])
  put(0,1.38,0,.075,2.76,.075,0x949da5)
  if(exit){
@@ -385,9 +373,6 @@
  }
  }
  }
- }
- }
- directionSigns()
  for(const {signal:[east,north,a],before,street,area,height=5} of data.signs.streets){
  const {ux,un,r}=stops.find(s=>s.x===east&&s.n===north&&s.a===a)
  const x=east-ux*before-un*(r+1),n=north-un*before+ux*(r+1)
@@ -665,3 +650,4 @@
  }
  })
  })
+ trams.push(shinkansen.move,localTrain.move)

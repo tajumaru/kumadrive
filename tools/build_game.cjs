@@ -15,6 +15,7 @@ async function build() {
     'roads.js',
     'buildings.js',
     'tracks-signals-people.js',
+    'station.js',
     'landmarks-trams.js',
     'bus.js',
     'car-norukuma.js',
@@ -102,6 +103,7 @@ async function build() {
     return rows
   }
   const original = require('./city_release.cjs').release(JSON.parse(fs.readFileSync('city.json', 'utf8')))
+  original.directionSigns = require('./direction_signs.json')
   original.colors = require('./colors.cjs').colors(original.buildings)
   // OSMの通行順に記録した両端を照合。道路の並べ替えで別の道に移さない。
   const directions = new Set(Object.values(require('./oneway.json')).flat().map(edge => edge.join()))
