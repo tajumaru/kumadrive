@@ -356,7 +356,13 @@
  }
  const brick=approaches.some(({brick:[w,n,e,s]})=>X>w&&X<e&&N<n&&N>s)
  const kuhonji=s.r===5&&X>320&&X<550&&Math.abs(X+N-150)<30
- put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,brick?0xb9705d:kuhonji?0xb56f60:0xbbada0,paving)
+ const tiled=(s.name==="栄通り"&&N>106||s.name==="いちのいち二番街"||s.name==="いちのいち三番街")&&X>-445&&X<-330&&N>65&&N<185
+ put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,tiled?0xbfbcb5:brick?0xb9705d:kuhonji?0xb56f60:0xbbada0,paving)
+ if(tiled){
+ // タイルの目地だけを細い帯で描く。交差点では歩道と一緒に途切れる。
+ for(const r of [.63,1.07])put(side*(s.r+r),.126,z,.018,.008,length,0x928e89,paving)
+ for(let t=.6;t<length;t+=.6)put(side*(s.r+.85),.126,-begin-t,1.3,.008,.022,0x928e89,paving)
+ }
  // 水道町から公庫まで。上下線とも左が歩道。交差点で分割した区間だけを使う。
  if(s.name==='国道3号'&&side<0&&N>-139&&N<0){
  if(s.un<0)put(-s.r+.62,.006,z,1.08,.012,length,0x597e99,paving)

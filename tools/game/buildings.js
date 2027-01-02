@@ -277,6 +277,66 @@
  if(style==='roof')continue
  // 鶴屋本館の通町筋側の西端と東端。
  const tsuruya=style==='tsuruya'
+ // 店先は元の輪郭の辺に沿わせる。通り側が正の奥行き。
+ const fronts=style==="shops"?[]:null
+ if(style==='shops')for(const [edge,kind] of detail.fronts){
+ const i=edge*2,j=(i+2)%coords.length
+ const x=coords[i],n=coords[i+1],dx=coords[j]-x,dn=coords[j+1]-n
+ const length=Math.hypot(dx,dn),angle=Math.atan2(dn,dx)
+ const put=local([x,n,angle])
+ const count=Math.max(1,Math.round(length/5)),w=length/count
+ const glass=kind==='glass'
+ // 張り出す部分だけ既存の街路の部品にまとめる。
+ for(let k=0;k<count;k++){
+ const u=(k+.5)*w
+ if(!glass&&k%3!==1){
+ put(u,2.88,.33,w-.14,.14,.74,0x742f38)
+ put(u,2.76,.68,w-.14,.21,.09,0xb84550)
+ }
+ }
+ if(kind==='pots'||kind==='bench'){
+ // 長い列では中央の店の脇にも鉢をまとめ、入口を空ける。
+ for(const start of length>25?[0,Math.floor(count/2)*w-1.9]:[0]){
+ for(let k=0;k<3;k++){
+ const u=start+.48+k*.52
+ put(u,.22,.38,.42,.42,.44,k===1?0x92624a:0xbeb19a)
+ put(u,.55,.38,.7,k===1?1.04:.62,.64,k===1?0x385e37:0x629044,leaf)
+ }
+ }
+ if(kind==='bench'){
+ for(const u of [2.3,3.6])put(u,.25,.43,.09,.5,.46,0x414044)
+ put(2.95,.51,.43,1.65,.09,.48,0xae7b55)
+ put(2.95,.75,.22,1.65,.4,.08,0x976747)
+ }
+ const end=length>25?w*Math.ceil(count/2)-.28:length-.54
+ put(end,4.4,.47,.22,8.8,.22,0x636066)
+ put(end,.92,.47,.25,1.16,.25,0x272633)
+ for(const y of [.5,.91,1.32])put(end,y,.47,.26,.2,.26,0xe9aa36)
+ put(end,7.7,.47,1.45,.1,.14,0x454452)
+ }
+ // 窓枠・入口・文字のない看板は近くの街区でだけ一枚面を張る。
+ fronts.push(()=>{
+ function panel(u,y,width,height,z,color){
+ const point=t=>new T.Vector2(x+(dx*t+dn*z)/length,n+(dn*t-dx*z)/length)
+ const a=point(u),b=point(u+width),top=y+height
+ face(color,[a,y],[b,y],[b,top],[a,y],[b,top],[a,top])
+ }
+ for(let k=0;k<count;k++){
+ const u=k*w
+ panel(u,-.45,w,4.05,.032,k%2?0x866855:0xc1b9ac)
+ panel(u+.19,.19,w-.38,2.48,.05,glass?0x7995a0:0x425667)
+ panel(u+.32,.02,1.16,2.59,.072,0x242c32)
+ panel(u+.41,.41,.97,2.05,.09,0x394c56)
+ for(const t of [1.51,w*.68])panel(u+t,.18,.08,2.51,.08,0xccc8bd)
+ panel(u+1.59,1.87,w-1.8,.055,.09,0xbcbab2)
+ if(glass)continue
+ const signWidth=k%3===1?w*.65:w-.24
+ panel(u+.12,2.94,signWidth,.6,.1,[0xf2e2ba,0x405283,0xe1d3c6][k%3])
+ if(k%3===2)continue
+ for(let t=0;t<3;t++)panel(u+.19+t*.38,3,.36,.47,.12,[0xe3af42,0x984044,0x577a50][(k+t)%3])
+ }
+ })
+ }
  function band(top,color){
  top=Math.min(top,h)
  if(top<=bottom)return
@@ -511,7 +571,7 @@
  const key=gridKey(x,n)
  if(!districts.has(key))districts.set(key,{x,n,buildings:[],outlines:[]})
  districts.get(key).outlines.push(outline)
- districts.get(key).buildings.push(()=>{prepare();ordinary();roof()})
+ districts.get(key).buildings.push(()=>{prepare();ordinary();roof();if(fronts)for(const draw of fronts)draw()})
  continue
  }
  roof()

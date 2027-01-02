@@ -28,3 +28,4 @@ const repeated=structuredClone(records)
 const rise=repeated.bridges[0].approach.rise
 rise[1]=rise[0]
 assert.throws(()=>shape(repeated),/同じ地点/)
+invalid(r=>{r.details.find(d=>d.style==="shops").fronts[0][0]=999},/店先の辺/)
