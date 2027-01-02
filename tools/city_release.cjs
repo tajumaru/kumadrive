@@ -14,14 +14,16 @@ function collect(entries, exceptions={}) {
   }
   return kept.concat(exempt)
 }
+function buildingKey([,x,n,dx,dn]) {
+  return [x,n,x+dx,n+dn].join(',')
+}
 function buildings(rows, {replace,remove,add}) {
   // 地上輪郭の最初の二頂点（10cm単位）。並べ替えや高さ変更でも同じ棟を指す。
   const pending=new Set([...Object.keys(replace),...remove])
   if(!pending.size)return rows.concat(add)
   const result=[]
   for(const row of rows) {
-    const [,x,n,dx,dn]=row
-    const key=[x,n,x+dx,n+dn].join(',')
+    const key=buildingKey(row)
     if(!pending.has(key)&&!(key in replace)&&!remove.includes(key)){result.push(row);continue}
     if(!pending.delete(key))throw Error('建物の指定が重複 '+key)
     if(!remove.includes(key))result.push(replace[key])
@@ -29,16 +31,19 @@ function buildings(rows, {replace,remove,add}) {
   if(pending.size)throw Error('建物が見つかりません '+[...pending])
   return result.concat(add)
 }
-function release(raw) {
-  const {positions,departure,exceptions}=config
-  const people=require('./people.json')
-  const crossings=people.crossings.map(c=>c.signal)
+function signalEntries(raw, {positions,departure,exceptions,omit}, crossings) {
   const priority=new Set([departure,...crossings])
   const all=new Map(raw.signals.map(row=>[row.join(','),row]))
-  for(const key of config.omit)all.delete(key)
+  for(const key of omit)all.delete(key)
   for(const [id,row] of Object.entries(positions))all.set(id,row)
   const entries=[...all].sort(([a],[b])=>Number(priority.has(b))-Number(priority.has(a)))
-  const kept=collect(entries,exceptions)
+  return collect(entries,exceptions)
+}
+function release(raw) {
+  const {departure,exceptions}=config
+  const people=require('./people.json')
+  const crossings=people.crossings.map(c=>c.signal)
+  const kept=signalEntries(raw,config,crossings)
   const index=id=>kept.findIndex(([key])=>key===id)
   const city={...raw,people,signs:require('./signs.json'),ports:require('./ports.json'),tram:require('./tram.json'),
     details:require('./details.json'),signals:kept.map(([,row])=>row),crossings:crossings.map(index),
@@ -49,4 +54,4 @@ function release(raw) {
   if(remaining)throw Error('信号の二重')
   return city
 }
-module.exports={release,collect,buildings}
+module.exports={release,collect,buildings,buildingKey,signalEntries}
