@@ -73,7 +73,7 @@
  showPorts(walking?wx:x,walking?wn:n)
  drawRadar(now)
  const dt=Math.min(.08,Math.max(0,(now-last)/1000));last=now
- if(streetMap.open||pauseScreen.open){requestAnimationFrame(frame);return}
+ if(garage.open||streetMap.open||pauseScreen.open){requestAnimationFrame(frame);return}
  if(patrol.parent){
  arrival+=dt
  movePatrol()
@@ -165,6 +165,8 @@
 
  }
  if(!patrol.parent)guide()
+ if(!borrowed&&!patrol.parent&&!parkingMove)visitDealer()
+ if(garage.open)return
  $('speed').textContent=Math.round(Math.abs(v)*3.6)
  $('msg').textContent=patrol.parent?crash:v<0?'バック中':elapsed<notice?noticeText:borrowed?(nearPort(x,n)&&v?'止まって返却':boundaryMessage):elapsed<refusedUntil?'ここでは回れない':parkingMove?.uturn?'自動でUターン中':parkingMove?.returning?'自動走行中　車線に戻っています':parkingMove?'自動走行中　左の路肩を探しています':hazard&&v===0?'停車中　地図を開けます':hazard?'完全に止まると地図を開けます':!start?(!randomStart&&departure.phase===2?'赤信号　青になったら出発':'右スティックを上に倒して出発'):boundaryMessage||(off&&v>0?(leftShoulder(x,n,yaw)?'路肩で減速中':'車道外で減速中'):arrived||goal&&goal.label!==jikei.name?'':hospitalMessage(ux,un))
  renderer.render(scene,cam)

@@ -286,7 +286,20 @@
  })
  bottom=top
  }
- if(style==='prefecture'){
+ if(style==='dealer'){
+ prepare()
+ band(4,0x203749);band(h,0xffba32)
+ const a=Math.atan2(coords[7]-coords[5],coords[6]-coords[4])
+ const X=(coords[6]+coords[4])/2,N=(coords[7]+coords[5])/2
+ const shop=local([X,N,a],foundation)
+ for(const u of [-4.8,0,4.8])shop(u,2,.15,.32,4,.32,0xf3f5ed)
+ for(let i=1;i<9;i++)shop(-2.4,i*.4,.12,4.4,.34,.18,0x7992a1)
+ shop(0,4,.6,10,.25,1.4,0xffba32)
+ namePanel('ディーラー',X,N,a,foundation,5,9,1.7,true)
+ // 両方向から読める袖看板
+ shop(-4,3,1.6,.25,6,.25,0x193249)
+ for(const side of [-1,1])namePanel('車庫',X-4*Math.cos(a)+1.6*Math.sin(a),N-4*Math.sin(a)-1.6*Math.cos(a),a+side*Math.PI/2,foundation,7,3,2,true)
+ }else if(style==='prefecture'){
  const startVertex=vertices.length
  prepare()
  const {x,n,floors,stone}=detail
@@ -421,20 +434,26 @@
  const [x,n]=coords,dx=coords.at(-2)-x,dn=coords.at(-1)-n
  const front=local([x,n,Math.atan2(dn,dx)],foundation),w=Math.hypot(dx,dn)
  const ivory=0xf4e7ce,stone=0xd0b69b,glass=0x284054
- band(4.6,glass);band(6,stone);band(9,glass);band(h-2,ivory);band(h,stone)
- front(w/2,4.5,-1,w,.65,3,ivory)
- front(w/2,9,-.4,w,.8,1.3,stone)
+ band(6,glass);band(h,ivory)
+ for(let y=9;y<h-2;y+=5.1){
+ front(w/2,y,-.22,w,2.95,.5,glass)
+ front(w/2,y-1.7,-.55,w,.42,1.15,stone)
+ }
+ for(let a=1;a<w;a+=3.5)front(a,22,-.54,.48,32,.54,ivory)
+ for(const u of [4,39,55,w-4])front(u,23,-.83,6,34,1.8,ivory)
  front(w/2,h,-.45,w,1,1.5,ivory)
- for(let a=2;a<w;a+=5){
- front(a,4.6,-.25,.7,9,.85,ivory)
- front(a,24,-.18,.42,29,.5,stone)
- }
- for(const a of [12,w-12]){
- front(a,24,-.6,15,35,1.5,stone)
- front(a,24,-1.4,11,31,.3,0x79584d)
- for(let j=-4;j<=4;j+=2)front(a+j,24,-1.7,.75,31,.6,ivory)
- front(a,4.7,-2,18,1,4,0x97394a)
- }
+ // 西端の縦幕。写真の色順を参考に文字は入れない。
+ ;[0xf7f4e8,0xf39237,0x3464bd,0xe9c744,0x9e2842,0x2c4488].forEach((color,i)=>{
+ const u=9+i*3.2
+ front(u,23,-1.24,2.9,28,.16,color)
+ for(const y of [11,34])front(u,y,-1.34,2.5,.4,.05,ivory)
+ })
+ const dial=new T.CylinderGeometry(.5,.5,1,32).rotateX(Math.PI/2)
+ front(4,32,-1.9,5,5,.3,0x544839,dial)
+ front(4,32,-2.1,4.6,4.6,.2,0xfff6dd,dial)
+ for(let i=0;i<12;i++)front(4+1.91*Math.sin(i*Math.PI/6),32+1.91*Math.cos(i*Math.PI/6),-2.24,.2,.2,.08,glass)
+ front(4,32.8,-2.28,.16,1.75,.08,glass)
+ front(4.6,32,-2.28,1.3,.18,.08,glass)
  // 通町筋側。二つの既存の庇の下にガラス扉、間に飾り窓。
  for(const u of [12,w-12]){
  front(u,2.15,-.4,13,4.3,.9,0x446074)
@@ -444,8 +463,6 @@
  front(u,2.1,-.23,4.3,3.65,.5,0x587686)
  front(u,3.83,-.54,4.2,.14,.24,0xffe3a2)
  front(u,.6,-.54,4.2,.4,.24,stone)
- for(let y=13;y<36;y+=4.4)
- for(const offset of [-1,1])front(u+offset,y,-.15,1.25,2.7,.34,glass)
  }
  const angle=Math.atan2(dn,dx)
  // 鶴屋前の乗り場。弧に沿う短い梁を一つの形にまとめて繰り返す。
@@ -458,11 +475,14 @@
  opening.setAttribute('position',new T.Float32BufferAttribute(points,3))
  opening.setIndex(indices)
  opening.computeVertexNormals()
- front(56,6,-2.1,70,.36,4.2,ivory)
- front(56,.08,-2.5,70,.14,5,0x996f60,paving)
- for(let u=21;u<=91;u+=10){
- front(u,1.9,-3.9,.78,3.8,.8,stone)
- if(u<91)front(u+5,0,-4.2,1,1,1,ivory,opening)
+ const span=w/11
+ front(w/2,6.2,-2.1,w,.55,4.2,ivory)
+ front(w/2,.08,-2.5,w,.14,5,0x996f60,paving)
+ for(let i=0;i<=11;i++){
+ const u=i*span
+ front(u,1.9,-3.9,.92,3.8,.9,stone)
+ front(u,3.4,-3.9,1.4,.48,1.1,ivory)
+ if(i<11)front(u+span/2,0,-4.4,span/10,1,1.4,ivory,opening)
  }
  for(const u of [36,66]){
  front(u,1.55,-4,.12,3,.12,0x465655)
@@ -477,13 +497,15 @@
  function storeName(u,y,z,width){
  namePanel('鶴屋',x+u*Math.cos(angle)-z*Math.sin(angle),n+u*Math.sin(angle)+z*Math.cos(angle),angle+Math.PI,foundation,y,width,width*.45).material.fog=false
  }
- storeName(12,7,1.95,8)
- storeName(w-12,7,1.95,8)
- storeName(18,h+3,-2,13)
- for(let u=36;u<w-4;u+=8)front(u,h+1.1,1,.12,2.2,.12,stone)
- front(w/2,h+2,1,w,.12,.12,stone)
- front(18,h+3,13,30,7,22,ivory)
- front(18,h+7,13,31,1,23,stone)
+ const tower=w*.62
+ front(tower,h+5,10,16,10,15,ivory)
+ front(tower,h+10,10,16.4,8,15.4,0xc52324)
+ front(tower,h+14,10,16.7,.4,15.7,stone)
+ storeName(tower,h+10,-2.1,15)
+ for(const side of [-1,1]){
+ const u=tower+side*8.32
+ namePanel('鶴屋',x+u*Math.cos(angle)+10*Math.sin(angle),n+u*Math.sin(angle)-10*Math.cos(angle),angle+side*Math.PI/2,foundation,h+10,14,6.5).material.fog=false
+ }
  }else{
  const x=Math.floor(coords[0]/200)*200+100,n=Math.floor(coords[1]/200)*200+100
  const key=gridKey(x,n)

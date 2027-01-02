@@ -461,8 +461,8 @@
  canvas.width=station?536:1024;canvas.height=192
  const ctx=canvas.getContext('2d')
  if(station)ctx.scale(536/1024,1)
- const ink=station?'#002223':guide?'white':(label===post.name||label==='鶴屋')?'#c52324':'#006364'
- ctx.fillStyle=guide?'#0648a5':'white'
+ const ink=label==='鶴屋'?'white':station?'#002223':guide?'white':label===post.name?'#c52324':'#006364'
+ ctx.fillStyle=label==='鶴屋'?'#c52324':guide?'#0648a5':'white'
  ctx.fillRect(0,0,1024,192)
  ctx.strokeStyle=ctx.fillStyle=ink
  ctx.lineWidth=7;ctx.strokeRect(9,9,1006,174)
@@ -472,7 +472,7 @@
  ctx.scale((label==='P'?570:958)/ctx.measureText(label).width,1)
  ctx.fillText(label,0,0)
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas)}))
- if(station)panel.material.map.anisotropy=4
+ if(station||label==='鶴屋'||label==='車庫')panel.material.map.anisotropy=4
  panel.rotation.y=a
  panel.position.set(x+.22*Math.sin(a),base+y,-n+.22*Math.cos(a))
  scene.add(panel)

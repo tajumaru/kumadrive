@@ -20,6 +20,26 @@ window.gameChecks = () => {
  check('公庫前の中央線',onPavement(-35.3,-93)&&!leftShoulder(-35.3,-93,a))
  const savedX=x,savedN=n
  const savedYaw=yaw,savedStart=start
+ check('黄色い軽で始まり、出発地点だけを選べる',grille.visible&&paintParts.length>0&&
+   paintParts.every(m=>m.material.color.getHex()===gold)&&picker.querySelectorAll('button').length===2&&!garage.open)
+ const savedSpeed=v
+ start=performance.now()
+ x=dealer[0];n=dealer[1]
+ check('店の前は車で通れる',onPavement(x,n)&&!hitsWall(x,n,x,n,-.27,false))
+ v=3
+ visitDealer()
+ check('走っている間は車庫が開かない',!garage.open)
+ v=0
+ visitDealer()
+ check('店の前で停車すると2台が並ぶ',garage.open&&models.length===2)
+ $('bearCar').click()
+ $('paints').children[2].click()
+ garage.close()
+ visitDealer()
+ check('空色のくま版で戻り、停車したまま再表示しない',!garage.open&&!grille.visible&&
+   bearParts.every(m=>m.visible)&&paintParts.every(m=>m.material.color.getHex()===paints[2][1]))
+ resetCar()
+ x=savedX;n=savedN;start=savedStart;v=savedSpeed
  for(const hospital of [fukuda,center,jikei]){
    const bay=data.details.find(d=>d.name===hospital.name&&d.bay)?.bay
    check(hospital.name+'の地図に P',parkingPlaces.includes(bay))
