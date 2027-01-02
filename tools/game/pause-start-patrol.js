@@ -134,18 +134,28 @@
  }
  randomButton.onclick=()=>positionCar(true)
  fixedButton.onclick=()=>positionCar(false)
- function restart(){
- resetCar()
+ $('restartDrive').onclick=()=>{
+ clearRoute()
+ restart(true)
+ $('resume').click()
+ }
+ function restart(fromPause=false){
+ // 一時停止中は次の描画が予約済み。結果画面では描画が止まっている。
+ const needsFrame=!fromPause||!$('result').hidden
+ if(fromPause)visited=false
+ else resetCar()
  patrol.removeFromParent()
- if(borrowed){
+ if(walking||borrowed){
+ walking=false
+ lift=0
  borrowed=null
  driver.visible=true
  cycleMode(false)
  }
  $('parking').hidden=false
  arrival=0
- positionCar(true)
- v=steer=brake=elapsed=notice=0
+ positionCar(fromPause?randomStart:true)
+ v=steer=brake=reverseHold=elapsed=notice=0
  setHazard(false)
  picker.hidden=false
  start=false
@@ -168,13 +178,13 @@
  loading.remove()
  beginFrames()
  }
- }else beginFrames()
+ }else if(needsFrame)beginFrames()
  }
  function beginFrames(){
  last=performance.now()
  requestAnimationFrame(frame)
  }
- $('restart').onclick=restart
+ $('restart').onclick=()=>restart()
  let crash=''
  function arrest(subject='歩行者'){
  crash=subject+'にぶつかりました'

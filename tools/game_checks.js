@@ -198,5 +198,25 @@ window.gameChecks = () => {
  streetMap.close()
  walking=false
  zoom=1
+ fixedButton.click()
+ const originX=x,originN=n
+ x+=30
+ score=75
+ elapsed=45
+ start=1
+ chooseCar(true)
+ paintCar(0x40bfff)
+ if(!cockpit)toggleView()
+ $('pause').click()
+ const retry=$('restartDrive')
+ check('一時停止に「最初から始める」を表示',pauseScreen.open&&retry.offsetWidth>0&&retry.textContent==='最初から始める')
+ retry.click()
+ check('水道町から100点で出発し直す',!pauseScreen.open&&x===originX&&n===originN&&score===100&&$('score').textContent==='100点'&&!elapsed&&!start&&!v&&!goal)
+ check('車の形と色と視点を維持',!grille.visible&&paintParts[0].material.color.getHex()===0x40bfff&&cockpit)
+ randomButton.click()
+ const firstRoad=previousStart
+ $('pause').click()
+ retry.click()
+ check('おまかせは再抽選',randomStart&&previousStart!==firstRoad)
  return checks
 }
