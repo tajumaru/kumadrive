@@ -72,12 +72,94 @@ function chooseCar(bear){
  $('smartCar').setAttribute('aria-pressed',String(!bear))
  $('bearCar').setAttribute('aria-pressed',String(bear))
 }
-let savedCar
-try{savedCar=localStorage.getItem('gyanCar')}catch{}
-chooseCar(savedCar==='bear')
+const garage=$('garage'),showroom=$('showroom')
+const paintParts=car.children.filter(m=>m.material.color.getHex()===gold)
+const paints=[['黄',gold],['朱',0xf34f42],['空色',0x40bfff],['緑',0x21ae83],['白',0xfafafa],['紺',0x263655]]
+let visited=false,studio,previewCamera,models
+function paintCar(color){
+ for(const m of paintParts)m.material.color.set(color)
+ paints.forEach((p,i)=>$('paints').children[i].setAttribute('aria-pressed',String(p[1]===color)))
+}
+for(const [label,color] of paints){
+ const swatch=document.createElement('button')
+ swatch.setAttribute('aria-label',label)
+ swatch.style.background='#'+color.toString(16).padStart(6,'0')
+ swatch.onclick=()=>{if(garage.open){paintCar(color);drawGarage()}}
+ $('paints').append(swatch)
+}
+function resetCar(){
+ visited=false
+ chooseCar(false)
+ paintCar(gold)
+}
+// 走行車と塗装を共有し、形だけを左右で固定する。
+function buildGarage(){
+ studio=new T.Scene()
+ studio.background=new T.Color(0x253345)
+ previewCamera=new T.PerspectiveCamera(32,1,.1,80)
+ const light=new T.DirectionalLight(0xfff4dd,2.1)
+ light.position.set(-3,6,4)
+ studio.add(light,new T.HemisphereLight(0xffffff,0xb9cde7,1.9))
+ const room=(...args)=>box(...args,studio)
+ room(0,-.09,0,40,.16,40,0x394654)
+ room(0,3,-4,40,6,.1,0x182638)
+ for(let i=-9;i<=9;i++){
+ room(i*2,0,0,.015,.005,30,0x647580)
+ room(0,0,i*2,40,.005,.015,0x647580)
+ room(i*2,2,-3.9,.08,4,.08,0x354459)
+ }
+ for(const y of [.5,3.3])room(0,y,-3.82,40,.06,.06,0x87e6ff)
+ models=[false,true].map(bear=>{
+ const model=new T.Group(),side=bear?1:-1
+ for(const part of car.children.slice(0,driverStart)){
+ const copy=part.clone()
+ if(part===grille)copy.visible=!bear
+ if(bearParts.includes(part))copy.visible=bear
+ model.add(copy)
+ }
+ model.rotation.y=Math.PI+side*.58
+ model.position.x=side*1.97
+ studio.add(model)
+ room(side*1.97,.01,0,2.5,.012,3,0x192331).rotation.y=side*.58
+ return {model,line:room(side*1.97,.025,2.15,3,.02,.085,0xffce43)}
+ })
+}
+function drawGarage(){
+ if(!garage.open)return
+ const w=showroom.clientWidth,h=showroom.clientHeight
+ if(!w||!h)return
+ renderer.setSize(w,h)
+ previewCamera.aspect=w/h
+ const distance=Math.max(7.6,14/previewCamera.aspect)
+ previewCamera.position.set(0,.8+distance*.29,distance)
+ previewCamera.lookAt(0,.8,0)
+ previewCamera.updateProjectionMatrix()
+ models.forEach(({line},i)=>line.visible=i===Number(!grille.visible))
+ renderer.render(studio,previewCamera)
+}
 for(const type of ['smart','bear'])$(type+'Car').onclick=()=>{
+ if(!garage.open)return
  chooseCar(type==='bear')
- try{localStorage.setItem('gyanCar',type)}catch{}
+ drawGarage()
+}
+$('driveOut').onclick=()=>garage.close()
+garage.onclose=()=>{
+ document.body.append(renderer.domElement)
+ resize()
+ last=performance.now()
+}
+window.addEventListener('resize',drawGarage)
+function visitDealer(){
+ const dx=x-dealer[0],dn=n-dealer[1]
+ const along=.27*dx+.96*dn,across=.96*dx-.27*dn
+ if(Math.abs(along)>12||Math.abs(across)>9)visited=false
+ if(visited||!start||v!==0||Math.abs(along)>9||across < -8||across>2)return
+ visited=true
+ resetControls()
+ if(!studio)buildGarage()
+ showroom.append(renderer.domElement)
+ garage.showModal()
+ drawGarage()
 }
 // のるくま（正本：顔はクリーム色）
 const driverStart=car.children.length

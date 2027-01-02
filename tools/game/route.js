@@ -8,7 +8,8 @@
  mapMode(false,true)
  }
  const kengun='健軍（ピアクレス）'
- const places=[[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],[jikei.x,jikei.n,jikei.name],
+ const dealer=[76,280,'ディーラー（車の変更）']
+ const places=[dealer,[fukuda.x,fukuda.n,fukuda.name],[center.x,center.n,center.name],[jikei.x,jikei.n,jikei.name],
  [post.x,post.n,post.name],[jfc.x,jfc.n,jfc.name],[...data.castle,'熊本城'],[-840,-270,'サクラマチ'],[0,0,'水道町'],[(130.7612-130.7130651)*93465,(32.7770-32.802176)*111195,kengun]]
  for(const [e,b,label] of places)$('places').add(new Option(label))
  $('places').onchange=()=>{

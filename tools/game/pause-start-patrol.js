@@ -12,7 +12,7 @@
  }
  const keys={ArrowUp:'a',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}
  onkeydown=e=>{
- if(loading.isConnected)return
+ if(loading.isConnected||garage.open)return
  if(e.code==="KeyC"&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!borrowed&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)toggleView()
  if((e.code==='KeyH'||e.key?.toLowerCase()==='h')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!walking&&!streetMap.open&&!pauseScreen.open&&!patrol.parent)$('hazard').click()
  if(!parkingMove&&!streetMap.open&&!pauseScreen.open&&keys[e.key]){if(walking&&!held.size)basis=heading;held.add(keys[e.key]);updateDrive()}}
@@ -66,8 +66,8 @@
  const randomButton=document.createElement('button'),fixedButton=document.createElement('button')
  randomButton.textContent='おまかせ'
  fixedButton.textContent='水道町'
- picker.setAttribute('aria-label','車と出発地点を選ぶ')
- picker.append(document.createElement('br'),randomButton,fixedButton)
+ picker.setAttribute('aria-label','出発地点を選ぶ')
+ picker.append(randomButton,fixedButton)
  let randomStart,previousStart
  // 水道町とつながる道の左車線を、最寄りの点から前後に探す。
  function nearbyLane(e,b,foot=false){
@@ -135,6 +135,7 @@
  randomButton.onclick=()=>positionCar(true)
  fixedButton.onclick=()=>positionCar(false)
  function restart(){
+ resetCar()
  patrol.removeFromParent()
  if(borrowed){
  borrowed=null
