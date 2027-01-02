@@ -1,3 +1,4 @@
+// node tools/verify_area.cjs --weight で単一版の大きさと起動時間を点検。
 // 拡張後の確認を自動でやる。運転はせず、画面を開いて確かめるだけ（速さ優先）。
 // 使い方: node tools/verify_area.cjs --label 健軍（ピアクレス）
 // 確かめること:
@@ -18,7 +19,8 @@ const label = args.includes('--label') && args[args.indexOf('--label') + 1]
 const started = performance.now()
 const photos = args.includes('--photos') && args[args.indexOf('--photos') + 1]
 const out = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'area-photos'
-if (!!label === !!photos || !out) {
+const weight = args.includes('--weight')
+if ([label, photos, weight].filter(Boolean).length !== 1 || !out) {
   console.error('使い方: node tools/verify_area.cjs --photos 地点.json [--out 保存先]')
   console.error('使い方: node tools/verify_area.cjs --label 地名')
   process.exit(2)
@@ -83,7 +85,7 @@ function readPoints() {
 
 async function main() {
   const points = photos && readPoints()
-  const page = photos ? photoPage() : fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
+  const page = weight ? null : photos ? photoPage() : fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
     .replace('const planted=[]', 'const planted=window.checkedTrees=[]')
     .replace('restart()}</script>', () => fs.readFileSync(path.join(__dirname,'game_checks.js'),'utf8')+'\nrestart()}</script>')
     // 地図の確認では WebGL の全画面描画を止める。
@@ -165,6 +167,10 @@ async function verify(chrome, port, points) {
   await call('Page.enable')
   await call('Runtime.enable')
   await call('Log.enable')
+  if (weight) {
+    try { await require('./check_weight.cjs')(call, port, errors) } finally { ws.close() }
+    return
+  }
   // 地図に描かれた文字を記録する仕掛けを、ページの読み込み前に仕込む。
   if (!photos) await call('Page.addScriptToEvaluateOnNewDocument', {
     source: `{
