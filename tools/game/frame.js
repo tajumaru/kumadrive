@@ -114,6 +114,7 @@
  updatePeople()
  }
  if(!patrol.parent&&tramBodies.some(touchesTram))arrest('市電')
+ if(!patrol.parent&&touchesVehicle(busBody,5.41))arrest('バス')
  board.hidden=borrowed?!!v||!nearPort(x,n):!canExit()
  if(borrowed){
  place(bike,x,n,yaw,.7)
