@@ -23,6 +23,35 @@ window.gameChecks = () => {
  check('黄色い軽で始まり、出発地点だけを選べる',grille.visible&&paintParts.length>0&&
    paintParts.every(m=>m.material.color.getHex()===gold)&&picker.querySelectorAll('button').length===2&&!garage.open)
  const savedSpeed=v
+ const routeThree=roads.filter(s=>s.name==='国道3号')
+ const roadside=visibleSigns.filter(p=>routeThree.some(s=>distanceSquared(s,p.x,p.n)<12**2))
+ check('国道3号沿いの標識は車道と上下線の間を避ける',roadside.length>0&&
+   roadside.every(p=>!onMedian(p.x,p.n)&&routeThree.every(s=>distanceSquared(s,p.x,p.n)>(s.r+.7)**2)))
+ check('一方通行標識の間隔は35m以上',visibleSigns.every((p,i)=>visibleSigns.slice(i+1).every(q=>
+   Math.hypot(p.x-q.x,p.n-q.n)>=35)))
+ // 約11km/hで先の点に向けて操舵し、実際の車体で駅前通りまで戻れるか確認。
+ x=stationLoop[0];n=stationLoop[1];yaw=Math.atan2(7.4,5.1)
+ let waypoint=2
+ for(let i=0;i<2500&&waypoint<stationLoop.length;i++){
+   const dx=stationLoop[waypoint]-x,dn=stationLoop[waypoint+1]-n
+   if(Math.hypot(dx,dn)<4){waypoint+=2;continue}
+   v=3
+   turn=T.MathUtils.clamp(2.5*(dx*Math.cos(yaw)+dn*Math.sin(yaw))/Math.hypot(dx,dn),-1,1)
+   moveVehicle(.05,start,false)
+   if(!v||!contains(roads,x,n))break
+ }
+ check('熊本駅白川口を自車で一周して駅前通りへ戻る',waypoint===stationLoop.length)
+ x=savedX;n=savedN;yaw=savedYaw;v=savedSpeed;turn=null;steer=0
+ for(const [train,interval] of [[shinkansen,180],[localTrain,105]]){
+   train.move(0,true)
+   const before=train.body.position.clone()
+   train.move(10)
+   const passing=train.body.visible&&before.distanceTo(train.body.position)>100
+   train.move(40)
+   const gone=!train.body.visible
+   train.move(interval-50)
+   check((train===shinkansen?'新幹線':'在来線')+'が高架を通過して再び来る',passing&&gone&&train.body.visible&&before.equals(train.body.position))
+ }
  start=performance.now()
  x=dealer[0];n=dealer[1]
  check('店の前は車で通れる',onPavement(x,n)&&!hitsWall(x,n,x,n,-.27,false))
@@ -96,7 +125,7 @@ window.gameChecks = () => {
  check('車が壁の外でも背後の壁にカメラが入らない',
    !hitsWall(-50,-94,-50,-94,-Math.PI/2,false)&&nearBuilding(-59.5,-94,.42)&&back<9.5&&!nearBuilding(-50-back,-94,.42))
  const trees=window.checkedTrees
- check('街路樹の本数と葉から壁までの余白',trees.length===5240&&trees.every(([e,b,r])=>!nearBuilding(e,b,r+.15)))
+ check('街路樹の本数と葉から壁までの余白',trees.length===5443&&trees.every(([e,b,r])=>!nearBuilding(e,b,r+.15)))
  positionCar(false)
  check('水道町で壁と重ならず出発',!hitsWall(x,n,x,n,yaw,false))
  const parkedX=x,parkedN=n
