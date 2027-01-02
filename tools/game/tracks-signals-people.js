@@ -63,19 +63,60 @@
  return {segments,length,stations,localLine:shinmachi.includes(line)||extension>=0}
  })
 
+ // 水道町の門型標識。南向きの写真で見える裏面と枠。
+ {
+ const x=-20.6,n=-48,gate=local([x,n,.313],ground(x,n)),steel=0x696863
+ for(const side of [-1,1])gate(side*9.65,3.9,0,.34,7.8,.34,steel)
+ for(const y of [6.2,7.5])gate(0,y,0,19.6,.14,.36,steel)
+ for(let u=-9;u<=9;u+=1.5)gate(u,6.85,0,.09,1.3,.15,steel)
+ for(const u of [-5,0,4]){
+ gate(u,6.85,0,2.65,1.65,.19,0x848484)
+ for(const y of [6.45,7.25])gate(u,y,0,2.65,.07,.28,steel)
+ }
+ }
+ // 九品寺交差点。電車通りの両側を結ぶ二つの渡り廊下と南西側の連絡部。
+ {
+ const span=local([425.8,-275.8,.775],ground(425.8,-275.8)),red=0x904e45
+ for(const z of [-11,11]){
+ span(0,5.85,z,28,.56,2.1,0xd6c4a5)
+ for(const x of [-13.4,13.4])span(x,2.8,z,.76,5.6,.85,0xb49a80)
+ for(const edge of [z-1,z+1]){
+ for(const y of [6.3,7.16])span(0,y,edge,28,.12,.12,red)
+ for(let x=-14;x<=14;x+=.7)span(x,6.7,edge,.07,.92,.07,red)
+ }
+ }
+ span(-13.4,5.85,0,2,.56,20,0xd6c4a5)
+ for(const x of [-14.35,-12.45]){
+ span(x,7.16,0,.12,.12,20,red)
+ for(let z=-10;z<=10;z+=.7)span(x,6.67,z,.07,1,.07,red)
+ }
+ }
+ // 大甲橋の上流側。護岸沿いの樹木は道と水面を避ける。
+ for(const [x,n] of [[138,-4],[143,4],[148,12],[153,20],[202,-50],[207,-42],[212,-34],[217,-26]]){
+ if(contains(roads,x,n)||contains(rails,x,n)||contains(streams,x,n)||nearBuilding(x,n,1))continue
+ const tree=local([x,n,0])
+ tree(0,2.6,0,.48,5.2,.48,0x735846)
+ tree(0,6,0,7,7.8,7,0x436f46,leaf)
+ }
  // 水面にかかる歩道の外側にだけ欄干を置き、交差点は開ける。
  for(const s of roads){
  const near=streams.filter(b=>distanceSquared(b,s.x,s.n)<(s.len+b.r+3)**2)
  if(!near.length)continue
  const put=local([s.x,s.n,s.angle])
  for(const side of [-1,1]){
- const offset=side*(s.r+1.28)
+ const taiko=s.r===5&&((s.x===110.8&&s.n===-26.1)||(s.x===207.6&&s.n===-100))
+ if(taiko&&side>0)continue
+ const offset=side*(s.r+(taiko?3.35:1.28))
  const count=Math.ceil(s.len/2.6),step=s.len/count
  for(let i=0;i<count;i++){
  const d=(i+.5)*step,x=s.x+d*s.ux,n=s.n+d*s.un
  if(!near.some(b=>distanceSquared(b,x,n)<(b.r+1)**2))continue
  const X=x+offset*s.un,N=n-offset*s.ux
  if(contains(roads,X,N)||contains(rails,X,N))continue
+ if(taiko){
+ put(-s.r-1.8,.025,-d,3.6,.19,step+.02,0xc4b6a2,paving)
+ for(let j=-3;j<=3;j++)put(offset,.73,-d+j*step/8,.065,.78,.065,0x50616a)
+ }
  put(offset,.21,-d,.38,.36,step+.01,0xb1b8b7,paving)
  put(offset,.72,-d,.15,.83,.15,0x354c59)
  for(const y of [.66,1.1])put(offset,y,-d,.16,.15,step+.02,0x435968,paving)
