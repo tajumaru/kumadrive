@@ -1,3 +1,9 @@
+ // 前進時の調整値。速度は m/s、加減速は m/s²、角度はラジアン。
+ const handling={
+   acceleration:3.24, speedLoss:.12, braking:7.6,
+   coast:.45, drag:.025, cornerSpeed:4.2, cornerDecel:2.5, cornerResponse:1.5,
+   radius:3.65, speedRadius:.085, slipAngle:.045, slipSpeed:12
+ }
  let cockpit=false
  function toggleView(){
  cockpit=!cockpit
@@ -71,19 +77,23 @@
  const accel=power<0?1.6*power:.45+3.5*power
  v=T.MathUtils.clamp(v+dt*accel,-10/3.6,0)
  }else{
- const coast=.45+.025*v
- const acceleration=brake?-(coast+3.5*brake):power>0?power*(2.75-.12*v):-coast
+ const coast=handling.coast+handling.drag*v
+ const acceleration=brake?-(coast+handling.braking*brake):power>0?power*(handling.acceleration-handling.speedLoss*v):-coast
  // 深く切るほどアクセルを緩め、全切りでは約15 km/hへ近づける。
- const limit=referenceSpeed-(referenceSpeed-4.2)*amount
- const accel=amount<.001?acceleration:Math.min(acceleration,Math.max(-2.5*amount,(limit-v)*1.5))
+ const limit=referenceSpeed-(referenceSpeed-handling.cornerSpeed)*amount
+ const accel=amount<.001?acceleration:Math.min(acceleration,Math.max(-handling.cornerDecel*amount,(limit-v)*handling.cornerResponse))
  v=off&&v>5&&!brake?Math.max(5,v-15*dt)
    :T.MathUtils.clamp(v+dt*accel,0,off&&!brake?5:topSpeed)
  }
  // 走行距離に応じて向きを変え、高速では旋回半径を広げる。
  if(signal&&(signalYaw-yaw)*signal>.7&&Math.abs(target)<.05)indicate(0)
- const radius=borrowed?1.3+.06*v*v:3.65+.065*v*v
+ const radius=borrowed?1.3+.06*v*v:v<0?3.65+.065*v*v:handling.radius+handling.speedRadius*v*v
  const delta=-(borrowed||v<0?steer:assist(target,radius,v*dt))*v*dt/radius
- const ux=-Math.sin(yaw+delta/2),un=Math.cos(yaw+delta/2)
+ // 急に切った瞬間だけ進行方向が車体より遅れる。舵が追いつくと自然に戻る。
+ const slip=borrowed||v<=0?0:handling.slipAngle*Math.min(1,v/handling.slipSpeed)
+   *T.MathUtils.clamp(target-steer,-1,1)
+ const heading=yaw+delta/2+slip
+ const ux=-Math.sin(heading),un=Math.cos(heading)
  const nextX=x+ux*v*dt,nextN=n+un*v*dt
  const X=T.MathUtils.clamp(nextX,west,east)
  const N=T.MathUtils.clamp(nextN,south,north)
@@ -127,7 +137,6 @@
  cam.fov=(wide?60:72)+pace*5
  cam.updateProjectionMatrix()
  $('rim').style.transform='rotate('+(steer*52)+'deg)'
- $('dial').textContent=Math.round(Math.abs(v)*3.6)
  }else{
  const normalBack=borrowed?4.3:(wide?8:9.5)-pace*.85
  const back=borrowed?normalBack:cameraDistance(x,n,ux,un,normalBack)
