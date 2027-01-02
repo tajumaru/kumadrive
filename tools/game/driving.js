@@ -7,6 +7,8 @@
  handle.style.transform='translate('+x*scale+'%,'+y*scale+'%)'
  }
  function bindStick(pad,move,release){
+ // スティックとレバーは指の動きで操作するため、Safari の長押し処理を止める。
+ pad.addEventListener("touchstart",e=>{if(e.cancelable)e.preventDefault()},{passive:false})
  let id=null,cx,cy,radius
  function track(e){
  if(e.pointerId!==id)return
