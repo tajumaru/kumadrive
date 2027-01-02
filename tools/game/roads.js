@@ -123,7 +123,7 @@
  return Math.abs(ux*s.ux+un*s.un)>.85&&side>s.r&&distanceSquared(s,X,N)<(s.r+3)**2
  })
  }
- function sidewalks(rails){
+ async function sidewalks(rails){
  // 国道3号は北行きから対向車線の中心まで、交差点でも同じ高さで舗装する。
  // 区間の長さや曲がる位置が上下線で違うので、端点も含めて最寄りの点を探す。
  const route=surfaces.filter(s=>s.name==='国道3号')
@@ -187,7 +187,14 @@
  }
  // 横から入る道の歩道も上下線の間には作らない。
  const paths=indexStreets(surfaces.concat(malls,rails))
+ let deadline=performance.now()+12
+ let processed=0
  for(const s of surfaces){
+ processed++
+ if(processed%32===0&&performance.now()>deadline){
+ await progress(67+Math.floor(10*processed/surfaces.length))
+ deadline=performance.now()+12
+ }
  const close=t=>t!==s&&Math.abs(t.x-s.x)<s.len+t.len+t.r+s.r+2&&Math.abs(t.n-s.n)<s.len+t.len+t.r+s.r+2
  const nearby=nearbySegments(paths,s,s.r+3).filter(close)
  for(const m of median.get(s)||[]){
@@ -202,10 +209,27 @@
  for(const side of [-1,1]){
  if(s.name==='国道3号'&&side===1)continue
  const width=s.route3?2.65:1.51
+ // 歩道に沿った方向と横方向に投影し、16区間ずつ候補を絞る。
+ // 道の端の延長0.5mと丸い端を含め、実際の交差は従来通り crosses で判定。
+ const offset=side*(s.r+width/2)
+ const spans=[]
+ for(const b of nearby){
+ const dx=b.x-s.x,dn=b.n-s.n
+ const u=dx*s.ux+dn*s.un,v=dx*s.un-dn*s.ux-offset
+ const du=(b.ux*s.ux+b.un*s.un)*b.len,dv=(b.ux*s.un-b.un*s.ux)*b.len
+ if(Math.abs(v+dv/2)>width/2+Math.abs(dv)/2+b.r)continue
+ const pad=b.r+.51
+ spans.push({b,lo:Math.min(u,u+du)-pad,hi:Math.max(u,u+du)+pad})
+ }
  let begin=0
+ const candidates=[]
  for(let i=0;i<=count;i++){
+ if(i%16===0){
+ candidates.length=0
+ for(const span of spans)if(span.lo<=(i+16)*step&&span.hi>=i*step)candidates.push(span.b)
+ }
  const d=(i+.5)*step
- if(i<count&&!nearby.some(b=>crosses(s,d,side*(s.r+width/2),step/2,b,width/2)))continue
+ if(i<count&&!candidates.some(b=>crosses(s,d,offset,step/2,b,width/2)))continue
  const length=i*step-begin,z=-begin-length/2
  if(length>12){
  const d=begin+length/2

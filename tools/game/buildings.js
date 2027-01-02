@@ -29,13 +29,28 @@
  // 一般の建物は近くの街区だけ立体にする。駐車判定は未準備の輪郭もその場で作れる。
  await progress(35)
  const districts=new Map()
+ // 近景を先に揃え、霧の奥は近い区画から1コマに一つずつ補う。
  function updateDistricts(X,N){
- for(const d of streets.values()){
- const distance=Math.abs(X-d.x)+Math.abs(N-d.n)
- if(distance<1150&&!d.meshes){
+ let next,nearest=Infinity
+ function defer(d,distance){
+ if(distance<=0)return false
+ if(distance<nearest){nearest=distance;next=d}
+ return true
+ }
+ function buildDistrict(d){
+ if(d.parts){
  for(const part of d.parts)buildSurface(...part)
  d.meshes=[...drawSurface(land,landMaterial),...drawSurface(roadTop,roadMaterial)]
- }else if(distance>1400&&d.meshes){
+ }else{
+ for(const build of d.buildings)build()
+ d.mesh=drawFaces(true)
+ }
+ }
+ for(const d of streets.values()){
+ const distance=Math.abs(X-d.x)+Math.abs(N-d.n)
+ if(distance<(mobile?870:1150)&&!d.meshes){
+ if(!defer(d,distance-760))buildDistrict(d)
+ }else if(distance>(mobile?970:1400)&&d.meshes){
  for(const mesh of d.meshes){
  scene.remove(mesh)
  mesh.geometry.dispose()
@@ -45,15 +60,19 @@
  }
  for(const d of districts.values()){
  const distance=Math.hypot(X-d.x,N-d.n)
- if(distance<680&&!d.mesh){
- for(const build of d.buildings)build()
- d.mesh=drawFaces(true)
- }else if(distance>810&&d.mesh){
+ if(distance<(mobile?560:680)&&!d.mesh){
+ if(!defer(d,distance-490))buildDistrict(d)
+ }else if(distance>(mobile?630:810)&&d.mesh){
  scene.remove(d.mesh)
  d.mesh.geometry.dispose()
  d.mesh.material.dispose()
  d.mesh=null
  }
+ }
+ if(next)buildDistrict(next)
+ for(const mesh of streetProps){
+ const {center,radius}=mesh.boundingSphere
+ mesh.visible=!mobile||Math.hypot(X-center.x,N+center.z)<360+radius
  }
  }
  const details=new Map()

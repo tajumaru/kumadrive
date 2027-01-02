@@ -11,7 +11,14 @@ async function game(data){
  document.title=data.name+' | ギャン行ってギャン'
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.15,1100),renderer=new T.WebGLRenderer({antialias:true})
  document.body.append(renderer.domElement)
- function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+ let mobile
+ function resize(){
+ mobile=Math.min(innerWidth,innerHeight)<=600
+ renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.45:1.6))
+ renderer.setSize(innerWidth,innerHeight)
+ cam.aspect=innerWidth/innerHeight
+ cam.updateProjectionMatrix()
+ }
  window.onresize=()=>{resize();if(!$("result").hidden)renderer.render(scene,cam)};resize()
  scene.background=new T.Color(0x75caff);scene.fog=new T.FogExp2(0xd7edfa,.008)
  scene.add(new T.HemisphereLight(0xfffaff,0xb3bfd8,1.7))

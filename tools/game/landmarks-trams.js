@@ -556,6 +556,7 @@
  'diffuseColor.rgb *= 1.0 + 1.65*(texture2D(map,vMapUv).r-.67) + .48*(texture2D(map,vMapUv*.061).r-.67);')
  }
  drawSurface(roadTop,roadMaterial)
+ const streetProps=[]
  for(const [g,items] of batches){
  const material=new T.MeshLambertMaterial({fog:g===cube||g===leaf})
  // 街路の部品も区画に分け、視界に入る区画だけ描く。
@@ -568,6 +569,7 @@
  for(const group of cells.values()){
  const mesh=new T.InstancedMesh(g,material,group.length)
  group.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});scene.add(mesh)
+ if(material.fog){mesh.computeBoundingSphere();streetProps.push(mesh)}
  }
  }
  batches.clear()
