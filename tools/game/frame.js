@@ -17,6 +17,57 @@
  }
  return distance
  }
+ function moveVehicle(dt,now,off){
+ // 速度は m/s。ブレーキは約0.4秒かけて効きを強める。
+ brake=power<0?Math.min(-power,brake+dt/.4):0
+ const target=turn??(pressed('r')-pressed('l'))
+ steer+=(target-steer)*(1-Math.exp(-10*dt))
+ const amount=Math.abs(steer)
+ // 指を離して残ったブレーキだけではバックに入れない。
+ reverseHold=v===0&&power<0&&(pulling||pressed('b'))?reverseHold+dt:0
+ if(v<0||reverseHold>=.4){
+ if(!start)start=now
+ const accel=power<0?1.6*power:.45+3.5*power
+ v=T.MathUtils.clamp(v+dt*accel,borrowed?-1.2:-10/3.6,0)
+ }else if(borrowed){
+ const accel=brake?-4*brake:power>0?1.8*power:-.65
+ v=T.MathUtils.clamp(v+dt*accel,0,20/3.6)
+ }else{
+ const coast=handling.coast+handling.drag*v
+ const acceleration=brake?-(coast+handling.braking*brake):power>0?power*(handling.acceleration-handling.speedLoss*v):-coast
+ // 深く切るほどアクセルを緩め、全切りでは約15 km/hへ近づける。
+ const limit=referenceSpeed-(referenceSpeed-handling.cornerSpeed)*amount
+ const accel=amount<.001?acceleration:Math.min(acceleration,Math.max(-handling.cornerDecel*amount,(limit-v)*handling.cornerResponse))
+ v=off&&v>5&&!brake?Math.max(5,v-15*dt)
+   :T.MathUtils.clamp(v+dt*accel,0,off&&!brake?5:topSpeed)
+ }
+ // 走行距離に応じて向きを変え、高速では旋回半径を広げる。
+ if(signal&&(signalYaw-yaw)*signal>.7&&Math.abs(target)<.05)indicate(0)
+ const radius=borrowed?1.3+.06*v*v:v<0?3.65+.065*v*v:handling.radius+handling.speedRadius*v*v
+ const delta=-(borrowed||v<0?steer:assist(target,radius,v*dt))*v*dt/radius
+ // 急に切った瞬間だけ進行方向が車体より遅れる。舵が追いつくと自然に戻る。
+ const slip=borrowed||v<=0?0:handling.slipAngle*Math.min(1,v/handling.slipSpeed)
+   *T.MathUtils.clamp(target-steer,-1,1)
+ const heading=yaw+delta/2+slip
+ const ux=-Math.sin(heading),un=Math.cos(heading)
+ const nextX=x+ux*v*dt,nextN=n+un*v*dt
+ const X=T.MathUtils.clamp(nextX,west,east)
+ const N=T.MathUtils.clamp(nextN,south,north)
+ const wall=hitsWall(x,n,X,N,yaw+delta,borrowed)
+ const blocked=wall||contains(malls,X,N)&&!contains(roads,X,N)
+ const edge=X!==nextX||N!==nextN
+ if(!blocked){x=X;n=N;if(!edge)yaw+=delta}
+ if(v!==0)boundaryMessage=wall?'建物の前で停止':blocked?"歩行者専用":edge?"街の端です":""
+ // 自転車は進んできた側に少し戻す。狭い場所では最後の安全な位置に留まる。
+ if(borrowed&&wall&&v){
+ const d=.2*Math.sign(v),e=x+d*Math.sin(yaw),b=n-d*Math.cos(yaw)
+ if(e>=west&&e<=east&&b>=south&&b<=north&&!hitsWall(x,n,e,b,yaw,true)&&
+ (!contains(malls,e,b)||contains(roads,e,b))){x=e;n=b}
+ }
+ if(blocked||edge){
+ v=0
+ }
+ }
  function frame(now){
  updateDistricts(walking?wx:x,walking?wn:n)
  showPorts(walking?wx:x,walking?wn:n)
@@ -62,49 +113,7 @@
  autoDrive(dt)
  if(hazard&&canExit())parkingMove=null
  }else{
- // 速度は m/s。ブレーキは約0.4秒かけて効きを強める。
- brake=power<0?Math.min(-power,brake+dt/.4):0
- const target=turn??(pressed('r')-pressed('l'))
- steer+=(target-steer)*(1-Math.exp(-10*dt))
- const amount=Math.abs(steer)
- // 指を離して残ったブレーキだけではバックに入れない。
- reverseHold=v===0&&power<0&&(pulling||pressed('b'))?reverseHold+dt:0
- if(borrowed){
- const accel=brake?-4*brake:power>0?1.8*power:-.65
- v=T.MathUtils.clamp(v+dt*accel,0,20/3.6)
- }else if(v<0||reverseHold>=.4){
- if(!start)start=now
- const accel=power<0?1.6*power:.45+3.5*power
- v=T.MathUtils.clamp(v+dt*accel,-10/3.6,0)
- }else{
- const coast=handling.coast+handling.drag*v
- const acceleration=brake?-(coast+handling.braking*brake):power>0?power*(handling.acceleration-handling.speedLoss*v):-coast
- // 深く切るほどアクセルを緩め、全切りでは約15 km/hへ近づける。
- const limit=referenceSpeed-(referenceSpeed-handling.cornerSpeed)*amount
- const accel=amount<.001?acceleration:Math.min(acceleration,Math.max(-handling.cornerDecel*amount,(limit-v)*handling.cornerResponse))
- v=off&&v>5&&!brake?Math.max(5,v-15*dt)
-   :T.MathUtils.clamp(v+dt*accel,0,off&&!brake?5:topSpeed)
- }
- // 走行距離に応じて向きを変え、高速では旋回半径を広げる。
- if(signal&&(signalYaw-yaw)*signal>.7&&Math.abs(target)<.05)indicate(0)
- const radius=borrowed?1.3+.06*v*v:v<0?3.65+.065*v*v:handling.radius+handling.speedRadius*v*v
- const delta=-(borrowed||v<0?steer:assist(target,radius,v*dt))*v*dt/radius
- // 急に切った瞬間だけ進行方向が車体より遅れる。舵が追いつくと自然に戻る。
- const slip=borrowed||v<=0?0:handling.slipAngle*Math.min(1,v/handling.slipSpeed)
-   *T.MathUtils.clamp(target-steer,-1,1)
- const heading=yaw+delta/2+slip
- const ux=-Math.sin(heading),un=Math.cos(heading)
- const nextX=x+ux*v*dt,nextN=n+un*v*dt
- const X=T.MathUtils.clamp(nextX,west,east)
- const N=T.MathUtils.clamp(nextN,south,north)
- const wall=hitsWall(x,n,X,N,yaw+delta,borrowed)
- const blocked=wall||contains(malls,X,N)&&!contains(roads,X,N)
- const edge=X!==nextX||N!==nextN
- if(!blocked){x=X;n=N;if(!edge)yaw+=delta}
- if(v!==0)boundaryMessage=wall?'建物の前で停止':blocked?"歩行者専用":edge?"街の端です":""
- if(blocked||edge){
- v=0
- }
+ moveVehicle(dt,now,off)
  }
  const ux=-Math.sin(yaw),un=Math.cos(yaw)
  updateStreet(!automatic&&!borrowed&&v>0?v*dt:0)
