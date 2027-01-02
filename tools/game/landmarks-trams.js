@@ -6,7 +6,14 @@
  for(let i=0;i<3;i++){
  const e=-209+13*i,n=70-(e+209)*.332-2.1
  const put=local([e,n,1.25],ground(e,n))
- const stripe=[0x2279ae,0xc74138,0x296f93][i],glass=0x203642
+ const stripe=[0x2279ae,0xc74138,0x296f93][i]
+ busShape(put,stripe,(side,z)=>{
+ const hub=arcadePoint([e,n,1.25],side,.5,z)
+ block(hub,1.25,.24,.99,.99,0x191c21,busWheel,ground(e,n))
+ })
+ }
+ function busShape(put,stripe,tire){
+ const glass=0x203642
  put(0,1.72,0,2.44,2.62,10.65,0xf7f4e7)
  put(0,2.77,0,2.49,.24,10.72,stripe)
  put(0,3.13,1.1,1.85,.24,4.4,0xe7ebea)
@@ -20,8 +27,7 @@
  put(k*.91,.92,-5.38,.42,.18,.06,0xfffac8)
  for(let j=-4;j<=4;j++)put(k*1.23,2.05,j*1.15,.05,1.19,1.09,glass)
  for(const z of [-3.22,3.22]){
- const hub=arcadePoint([e,n,1.25],k*1.21,.5,z)
- block(hub,1.25,.24,.99,.99,0x191c21,busWheel,ground(e,n))
+ tire(k*1.21,z)
  put(k*1.35,.5,z,.04,.36,.36,0x9ea4a8)
  }
  }
@@ -611,13 +617,14 @@
  batches.clear()
  const tramBodies=[]
  // 車と市電それぞれの前後・左右の軸に投影し、四隅の接触も調べる。
- function touchesTram(b){
+ function touchesTram(b){return touchesVehicle(b,6.1)}
+ function touchesVehicle(b,half){
  const dx=x-b.x,dn=n-b.n,ux=-Math.sin(yaw),un=Math.cos(yaw)
  const c=Math.abs(ux*b.ux+un*b.un),s=Math.abs(ux*b.un-un*b.ux)
- return Math.abs(dx*b.ux+dn*b.un)<6.1+1.72*c+.75*s&&
+ return Math.abs(dx*b.ux+dn*b.un)<half+1.72*c+.75*s&&
  Math.abs(dx*b.un-dn*b.ux)<1.27+.75*c+1.72*s&&
- Math.abs(dx*ux+dn*un)<1.72+6.1*c+1.27*s&&
- Math.abs(dx*un-dn*ux)<.75+1.27*c+6.1*s
+ Math.abs(dx*ux+dn*un)<1.72+half*c+1.27*s&&
+ Math.abs(dx*un-dn*ux)<.75+1.27*c+half*s
  }
  const trams=tracks.flatMap(({segments,length,localLine,stations},i)=>{
  // 健軍方面は約850m間隔。各車両が同じ電停で同じ時間だけ待つ。

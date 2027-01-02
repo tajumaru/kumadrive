@@ -16,6 +16,7 @@ async function build() {
     'buildings.js',
     'tracks-signals-people.js',
     'landmarks-trams.js',
+    'bus.js',
     'car-norukuma.js',
     'driving.js',
     'route.js',
