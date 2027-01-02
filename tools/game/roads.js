@@ -173,6 +173,16 @@
  }
  }
  const planted=[],pending=[],spaces=[]
+ // 3m 未満の木は同じ区画か隣の8区画に限られる。
+ const treeCells=new Map()
+ function nearTree(x,n){
+ const i=Math.floor(x/3),j=Math.floor(n/3)
+ for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+ const trees=treeCells.get(gridKey(a,b))
+ if(trees&&trees.some(([e,h])=>(x-e)**2+(n-h)**2<9))return true
+ }
+ return false
+ }
  // 同じ歩道の中で縁石側、前後の順に空きを探す。半径に壁との余白を加える。
  function streetTree(s,put,at,start,end,color,planter){
  let best
@@ -197,7 +207,11 @@
  return
  }
  const {t,d,radius}=best
- planted.push([s.x+d*s.ux+t*s.un,s.n+d*s.un-t*s.ux,radius])
+ const tree=[s.x+d*s.ux+t*s.un,s.n+d*s.un-t*s.ux,radius]
+ planted.push(tree)
+ const key=gridKey(Math.floor(tree[0]/3),Math.floor(tree[1]/3))
+ if(!treeCells.has(key))treeCells.set(key,[])
+ treeCells.get(key).push(tree)
  if(!s.road.trees)s.road.trees=[]
  s.road.trees.push([d-s.before,color])
  const w=radius*2
@@ -427,7 +441,7 @@
  for(let d=start;d<=end;d+=2){
  const X=s.x+d*s.ux+t*s.un,N=s.n+d*s.un-t*s.ux
  const distance=(X-tree.x)**2+(N-tree.n)**2
- if(distance>=nearest||nearBuilding(X,N,1.11)||planted.some(([e,b])=>(X-e)**2+(N-b)**2<9))continue
+ if(distance>=nearest||nearBuilding(X,N,1.11)||nearTree(X,N))continue
  nearest=distance
  spot={s,put,d}
  }

@@ -10,7 +10,7 @@ function check(name,fn){
   rows.push('| '+name+' | '+(ok?'合格':'不合格')+' | '+((Date.now()-start)/1000).toFixed(2)+' 秒 |')
 }
 function run(cmd,...args){
-  const r=spawnSync(cmd,args,{encoding:'utf8',timeout:90000})
+  const r=spawnSync(cmd,args,{encoding:'utf8',timeout:args.includes('--weight')?210000:90000})
   process.stdout.write(r.stdout||'')
   process.stderr.write(r.stderr||'')
   if(r.status!==0)throw r.error||Error(args.join(' ')+' 失敗')
@@ -62,6 +62,7 @@ check('実物との照合（中心部）',()=>{
 })
 check('信号の二重・建物の変更',()=>run(process.execPath,'tools/test_city.cjs'))
 check('起動・地図・経路・路肩・衝突・横断',()=>run(process.execPath,'tools/verify_area.cjs','--label','健軍（ピアクレス）'))
+check('重さ（単一版の大きさと起動時間）',()=>run(process.execPath,'tools/verify_area.cjs','--weight'))
 const summary=['| 点検 | 結果 | 時間 |','|---|---|---|',...rows,''].join('\n')
 console.log(summary)
 if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary)
