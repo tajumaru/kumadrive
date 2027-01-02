@@ -144,6 +144,7 @@
  let best=Infinity
  for(const road of b.roads){
  const sign=road.ends[0]===b?1:-1
+ if(road.oneway&&sign<0)continue
  const ux=road.ux*sign,un=road.un*sign
  const cost=Math.abs(fx*ux+fn*un)
  if(signal*(fn*ux-fx*un)<.55||cost>=best)continue

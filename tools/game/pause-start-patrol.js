@@ -150,6 +150,7 @@
  start=false
  resetControls()
  boundaryMessage=""
+ wrongMeters=clearMeters=0
  score=100
  $('score').textContent=score+'点'
  $('result').hidden=true

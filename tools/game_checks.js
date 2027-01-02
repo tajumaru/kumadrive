@@ -49,5 +49,20 @@ window.gameChecks = () => {
  check('埋もれたら道に戻るボタンを表示',$('uturn').textContent==='道に戻る'&&!$('uturn').disabled)
  $('uturn').click()
  check('一押しで近くの道に復帰',contains(roads,x,n)&&Math.hypot(x+55,n+94)<30&&!hitsWall(x,n,x,n,yaw,false))
+ const kaga=roads.find(s=>s.name==='駕町通り'&&s.n===-205)
+ check('駕町通りは北向きの一方通行',kaga?.oneway&&kaga.un>.9)
+ check('一方通行の登録区間',roads.filter(s=>s.oneway).length===778)
+ const initial=score
+ checkDirection(kaga,kaga.ux,kaga.un,10)
+ checkDirection({},-kaga.ux,-kaga.un,10)
+ checkDirection(kaga,-kaga.un,kaga.ux,10)
+ checkDirection(kaga,-kaga.ux,-kaga.un,2)
+ check('順走・未登録・横断・短い進入は減点なし',score===initial)
+ checkDirection(kaga,-kaga.ux,-kaga.un,1)
+ checkDirection(kaga,-kaga.ux,-kaga.un,20)
+ check('逆走を続けても一度だけ5点減点',score===initial-5)
+ checkDirection(kaga,kaga.ux,kaga.un,5)
+ checkDirection(kaga,-kaga.ux,-kaga.un,3)
+ check('順走から再び逆走すると減点',score===initial-10)
  return checks
 }

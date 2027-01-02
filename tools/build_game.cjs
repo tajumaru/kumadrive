@@ -100,6 +100,20 @@ async function build() {
   }
   const original = require('./city_release.cjs').release(JSON.parse(fs.readFileSync('city.json', 'utf8')))
   original.colors = require('./colors.cjs').colors(original.buildings)
+  // OSMの通行順に記録した両端を照合。道路の並べ替えで別の道に移さない。
+  const directions = new Set(Object.values(require('./oneway.json')).flat().map(edge => edge.join()))
+  original.oneway = {}
+  original.roads.forEach((row, i) => {
+    let x = 0, n = 0
+    for (let j = 1; j < row.length; j += 2) {
+      const X = row[j] === null ? 0 : x + row[j]
+      const N = row[j+1] === null ? 0 : n + row[j+1]
+      if (j > 1 && directions.delete([x,n,X,N].join())) (original.oneway[i] ??= []).push(j-3)
+      x = X
+      n = N
+    }
+  })
+  if (directions.size) throw Error('一方通行の位置を再確認してください ' + directions.size)
   const { roads, buildings, ...rest } = original
   const decoder = `
 for(const key of ["roads","buildings","parks","malls"]){
