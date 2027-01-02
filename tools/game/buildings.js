@@ -76,6 +76,19 @@
  mesh.visible=!mobile||Math.hypot(X-center.x,N+center.z)<360+radius
  }
  }
+ function registerLot(shape,coords){
+ let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
+ for(let k=0;k<coords.length;k+=2){
+ left=Math.min(left,coords[k]);right=Math.max(right,coords[k])
+ low=Math.min(low,coords[k+1]);high=Math.max(high,coords[k+1])
+ }
+ for(let i=cell(left-3);i<=cell(right+3);i++)
+ for(let j=cell(low-3);j<=cell(high+3);j++){
+ const key=i+','+j
+ if(!lots.has(key))lots.set(key,[])
+ lots.get(key).push(shape)
+ }
+ }
  const details=new Map()
  for(const item of data.details){
  const key=item.x+','+item.n
@@ -140,23 +153,10 @@
  namePanel('P',sign.x,sign.y,angle,foundation,3.1,1.2,1.35,true)
  // 石垣も車と歩行者の判定に含める。
  const wall=[point(-10,0),point(0,0),point(0,3.3),point(-1.1,3.3),point(-1.1,1.4),point(-10,1.4)]
- registerLot(()=>wall)
+ registerLot(()=>wall,coords)
  }
  // 下通などのアーケードは道路を覆う屋根。
- if(style!=='roof')registerLot(outline)
- function registerLot(shape){
- let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
- for(let k=0;k<coords.length;k+=2){
- left=Math.min(left,coords[k]);right=Math.max(right,coords[k])
- low=Math.min(low,coords[k+1]);high=Math.max(high,coords[k+1])
- }
- for(let i=cell(left-3);i<=cell(right+3);i++)
- for(let j=cell(low-3);j<=cell(high+3);j++){
- const key=i+','+j
- if(!lots.has(key))lots.set(key,[])
- lots.get(key).push(shape)
- }
- }
+ if(style!=='roof')registerLot(outline,coords)
  if(style==='garage')continue
  const wall=[0xe2d7c5,0xaec5d0,0xf1eee6,0xb9b8ad,0xcd9d86][Math.floor(palette/4)]
  const trim=[0xc85344,0x159399,0xe9a434,0x3461aa][palette%4]

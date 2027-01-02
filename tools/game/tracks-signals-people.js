@@ -113,6 +113,7 @@
  }
  // 水面にかかる歩道の外側にだけ欄干を置き、交差点は開ける。
  for(const s of roads){
+ if(data.bridges.some(b=>b.name===s.name))continue
  const near=streams.filter(b=>distanceSquared(b,s.x,s.n)<(s.len+b.r+3)**2)
  if(!near.length)continue
  const put=local([s.x,s.n,s.angle])
