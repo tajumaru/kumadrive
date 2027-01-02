@@ -1,4 +1,12 @@
 [
+  {"name": "三番街西側南", "x": -388.7, "n": 76.7, "style": "shops", "fronts": [[0, "bench"]]},
+  {"name": "二番街東側", "x": -379.2, "n": 116.8, "style": "shops", "fronts": [[0, "pots"]]},
+  {"name": "栄通り西側", "x": -439.2, "n": 119.5, "style": "shops", "fronts": [[0, "bench"]]},
+  {"name":"栄通り・二番街","x":-404,"n":148.9,"style":"shops","fronts":[[1,"plain"],[3,"pots"],[5,"glass"],[9,"plain"],[13,"plain"],[15,"plain"]]},
+  {"name":"栄通り北側・二番街","x":-400.8,"n":153.2,"style":"shops","fronts":[[6,"bench"],[1,"glass"]]},
+  {"name":"三番街西側","x":-374.5,"n":129,"style":"shops","fronts":[[7,"pots"]]},
+  {"name":"三番街東側","x":-363.5,"n":86.3,"style":"shops","fronts":[[7,"glass"]]},
+  {"name":"三番街南側","x":-370.4,"n":84.1,"style":"shops","fronts":[[0,"bench"]]},
   {"name": "新水前寺駅", "x": 1238.9, "n": -936.9, "style": "skip"},
   {"name": "県庁重複輪郭", "x": 2548.7, "n": -1298.6, "style": "skip", "nextX": 2551.8},
   {"name": "アーケード", "x": -726.9, "n": -323.8, "style": "roof"},

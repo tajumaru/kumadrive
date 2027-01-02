@@ -23,8 +23,11 @@ function shape({buildings:b,details,signals:s,signs,people:p,ports,tram,bridges,
     numbers('buildings.json',row,row.length)
   }
   details.forEach((d,i)=>{
-    keys('details.json['+i+']',d,'name x n style','nextX floors stone main doors sideSign width bay source note')
+    keys('details.json['+i+']',d,'name x n style','nextX floors stone main doors sideSign width bay source note fronts')
     if(Object.hasOwn(d,'bay'))numbers('details.json bay',d.bay,3)
+    if(d.style==='shops')for(const [edge,kind] of d.fronts){
+      assert(Number.isInteger(edge)&&edge>=0&&['glass','pots','bench','plain'].includes(kind),'details.json 店先')
+    }
     d.doors?.forEach(r=>numbers('details.json doors',r,4))
   })
   keys('signals.json',s,'departure exceptions positions omit')
@@ -107,9 +110,10 @@ function targets({buildings:b,details,signals:s,signs,people:p,ports,tram,bridge
 
   // 描画と同じ順で最初に一致する指定を使う。後ろに隠れた指定も検出する。
   const used=new Set()
-  for(const [,x,n,dx] of rows){
+  for(const [,x,n,dx,...rest] of rows){
     const d=details.find(r=>r.x===x/10&&r.n===n/10&&(r.nextX===undefined||r.nextX===(x+dx)/10))
     if(d)used.add(d)
+    if(d?.fronts)for(const [edge] of d.fronts)assert(edge<(rest.length+3)/2,"店先の辺がありません "+d.name)
   }
   unique('details.json',details.map(r=>[r.x,r.n,r.nextX].join()))
   for(const d of details)assert(used.has(d),'details.json 対象なし '+d.name)
