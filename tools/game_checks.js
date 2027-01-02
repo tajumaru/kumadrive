@@ -2,6 +2,17 @@
 window.gameChecks = () => {
  const checks=[]
  const check=(name,pass)=>checks.push([name,!!pass])
+ for(const {name,from:[e,b],to:[E,B],width,inset} of data.bridges){
+   const angle=Math.atan2(e-E,B-b),dx=-Math.sin(angle),dn=Math.cos(angle)
+   check(name+' の車道を両方向に通れる',[-1,1].every(side=>{
+     const u=side*width/4
+     return !hitsWall(e+u*dn,b-u*dx,E+u*dn,B-u*dx,angle,false)
+   }))
+   check(name+' の左右の柱に当たる',[-1,1].every(side=>{
+     const u=side*(width/2+.35)
+     return nearBuilding(e+inset*dx+u*dn,b+inset*dn-u*dx,.1)
+   }))
+ }
  check('歩行者は横断中の人を含めて1000人',people.length===1000)
  check("8地区すべてに指定した組数を配置",areas.length===8&&areas.every(a=>a.left===0))
  check("横断歩道の8人を維持",crossings.length===8)

@@ -30,6 +30,7 @@
  }
  }
  data.roads.forEach((row,i)=>street(row,false,data.route3.includes(i),data.roadNames[i],data.oneway[i]))
+ for(const {fork} of data.bridges)if(fork)street(fork.road)
  // 白川口。OSM 442676147 → 1467127428 → 1132970781 → 918091680。
  // 両端は駅前通りの既存の節点に合わせる。
  const stationLoop=[-2159.6,-1368.1,-2167,-1363,-2171,-1361,-2174,-1359,-2190,-1347,
@@ -364,10 +365,13 @@
  put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
  if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
  // 植え込みの両端まで歩道に載る場所だけに置く。
- if(side<0&&s.road.treeSites&&length>=2.6)spaces.push({s,put,start:begin+1.3,end:i*step-1.3})
+ const onTruss=s.road.treeSites&&data.bridges.some(b=>b.name===s.road.name)
+ if(side<0&&s.road.treeSites&&!onTruss&&length>=2.6)spaces.push({s,put,start:begin+1.3,end:i*step-1.3})
  if(side<0&&s.road.treeSites)for(const [offset,color] of s.road.treeSites){
  const at=offset+s.before
- if(at-1.3>=begin&&at+1.3<=i*step)streetTree(s,put,at,begin+1.3,i*step-1.3,color,true)
+ if(at-1.3<begin||at+1.3>i*step)continue
+ if(onTruss)pending.push({x:s.x+at*s.ux,n:s.n+at*s.un,color})
+ else streetTree(s,put,at,begin+1.3,i*step-1.3,color,true)
  }
  }
  begin=(i+1)*step
@@ -402,7 +406,7 @@
  }
  Object.assign(person,{x:X,n:N,angle:Math.PI+a,range:0,waitY:base+.36-ground(X,N)})
  }
- // 区間全体が壁に重なる場合だけ、近くの別の歩道の空きへ移す。
+ // 橋の上や区間全体が壁に重なる場合は、近くの別の歩道の空きへ移す。
  for(const tree of pending){
  let nearest=Infinity,spot
  for(const {s,put,start,end} of spaces){

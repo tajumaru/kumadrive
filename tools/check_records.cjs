@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const {buildings,buildingKey,signalEntries}=require('./city_release.cjs')
-const files=['buildings','details','signals','signs','people','ports','tram','verify_points']
+const files=['buildings','details','signals','signs','people','ports','tram','bridges','verify_points']
 const records=Object.fromEntries(files.map(name=>[name,require('./'+name+'.json')]))
 
 function keys(path,row,required,optional=''){
@@ -12,7 +12,7 @@ function keys(path,row,required,optional=''){
 function numbers(path,row,length){
   assert(Array.isArray(row)&&row.length===length&&row.every(Number.isFinite),path+' の数値列が不正です')
 }
-function shape({buildings:b,details,signals:s,signs,people:p,ports,tram,verify_points}){
+function shape({buildings:b,details,signals:s,signs,people:p,ports,tram,bridges,verify_points}){
   keys('buildings.json',b,'replace remove add')
   for(const [path,map] of [['buildings.json replace',b.replace],['signals.json positions',s.positions],['signals.json exceptions',s.exceptions]]){
     assert(map&&typeof map==='object'&&!Array.isArray(map),path+' の形が違います')
@@ -52,6 +52,22 @@ function shape({buildings:b,details,signals:s,signs,people:p,ports,tram,verify_p
   for(const lines of Object.values(tram))assert(Array.isArray(lines)&&lines.length===2,'tram.json 上下線')
   for(const line of [...tram.shinmachi,...tram.kengunTracks])line.forEach(r=>numbers('tram.json',r,2))
   for(const line of tram.downtownStops)for(const r of line)assert(Array.isArray(r)&&r.length===3,'tram.json downtownStops')
+  for(const row of bridges){
+    const path='bridges.json'
+    keys(path,row,'name from to width height panels inset steel stone','fork')
+    numbers(path,row.from,2)
+    numbers(path,row.to,2)
+    assert([row.width,row.height,row.panels,row.inset].every(v=>Number.isFinite(v)&&v>0)&&Number.isInteger(row.panels),path)
+    assert(2*row.inset<Math.hypot(row.from[0]-row.to[0],row.from[1]-row.to[1]),path)
+    for(const color of [row.steel,row.stone])assert(/^#[0-9a-f]{6}$/i.test(color),path)
+    if(row.fork){
+      keys(path,row.fork,'road island')
+      const {road,island}=row.fork
+      assert(road.length>=5&&road.length%2===1&&road[0]>0&&island.length===3,path)
+      numbers(path,road,road.length)
+      island.forEach(p=>numbers(path,p,2))
+    }
+  }
   verify_points.forEach(r=>keys('verify_points.json',r,'name x n','heading map'))
 }
 
@@ -63,7 +79,7 @@ function unique(path,ids,existing){
     seen.add(id)
   }
 }
-function targets({buildings:b,details,signals:s,signs,people:p,ports,tram,verify_points},raw){
+function targets({buildings:b,details,signals:s,signs,people:p,ports,tram,bridges,verify_points},raw){
   unique('buildings.json',[...Object.keys(b.replace),...b.remove])
   const rows=buildings(raw.buildings,b)
   const added=new Set(b.add.map(buildingKey))
@@ -92,6 +108,19 @@ function targets({buildings:b,details,signals:s,signs,people:p,ports,tram,verify
   unique('people.json areas',p.areas.map(r=>[r.x,r.n].join()))
   unique('people.json fixed',p.fixed.map(r=>r.slice(0,2).join()))
   unique('ports.json',ports.map(r=>r[2]))
+  unique('bridges.json',bridges.map(r=>r.name),new Set(Object.values(raw.roadNames)))
+  for(const {name,from,to,width} of bridges){
+    const found=new Set()
+    raw.roads.forEach(([w,...line],i)=>{
+      if(raw.roadNames[i]!==name||w!==width*10)return
+      let x=0,n=0
+      for(let j=0;j<line.length;j+=2){
+        x+=line[j];n+=line[j+1]
+        found.add([x/10,n/10].join())
+      }
+    })
+    assert(found.has(from.join())&&found.has(to.join()),name+' の両端と幅を確認してください')
+  }
   unique('verify_points.json',verify_points.map(r=>r.name))
   tram.tramStops.forEach((indices,i)=>unique('tram.json tramStops',indices,new Set(tram.kengunTracks[i].slice(0,-1).keys())))
   tram.downtownStops.forEach((line,i)=>{
