@@ -20,7 +20,7 @@ b{font-size:21px;display:block;min-height:1lh}
 #score{color:#c2fc51;font-size:17px}
 #speed{font:italic 900 42px Arial;letter-spacing:-2px}
 body{--wheel:min(36vw,clamp(104px,17vh,144px))}
-footer{bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));display:grid;grid-template-columns:minmax(0,1fr) 1fr 1fr;align-items:end;gap:7px}
+footer{--controls-bottom:max(23px,calc(env(safe-area-inset-bottom) + 12px));bottom:var(--controls-bottom);display:grid;grid-template-columns:minmax(0,1fr) 1fr 1fr;align-items:end;gap:7px}
 button{font:bold 15px system-ui;color:white;background:#101f32e8;border:1px solid #ffffff66;border-radius:17px;height:clamp(54px,11vh,92px);box-shadow:0 4px 0 #081626;cursor:pointer}
 #drive,#stick{width:clamp(72px,12vh,100px);aspect-ratio:1;justify-self:center;display:grid;place-items:center;border-radius:50%;border:2px solid #ffffff88;background:radial-gradient(#071526,#182e45ec);box-shadow:0 4px #081626;cursor:grab}
 #drive::before,#stick::before,#lever,#knob{grid-area:1/1}
@@ -97,9 +97,12 @@ dialog section{display:flex;align-items:center;gap:6px;margin:7px 0;flex-wrap:wr
 #cabin{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 #cabin:not([hidden]) ~ footer #drive{background:none;border-color:transparent;box-shadow:none}
 #cabin:not([hidden]) ~ footer #drive::before,
-#cabin:not([hidden]) ~ footer #drive > *{display:none}
+#cabin:not([hidden]) ~ footer #drive > #lever{display:none}
+#cabin:not([hidden]) ~ footer #drive span{right:50%;top:auto;bottom:calc(35dvh - var(--controls-bottom));translate:50% 0;pointer-events:none}
+#cabin:not([hidden]) ~ footer #drive #gas{translate:50% calc(-100% - 4px)}
 #rim{position:absolute;left:50%;translate:-50% -50%;top:94%;width:min(84vw,62vh)}
-#cabin:not([hidden])~#msg{bottom:42%}
+#cabin:not([hidden])~#msg{bottom:max(42%,calc(35dvh + 58px))}
+@media(max-height:680px){#cabin:not([hidden]) ~ footer #drive span{right:calc(50% + 100px)}}
 #garage{background:#101f32;color:white;border:1px solid #63778b;border-radius:22px;width:min(96vw,820px);height:min(94dvh,650px);padding:12px;text-align:center}
 #garage[open]{display:flex;flex-direction:column;gap:8px;align-items:center}
 #garage::backdrop{background:#06101de6}
@@ -158,7 +161,7 @@ dialog section{display:flex;align-items:center;gap:6px;margin:7px 0;flex-wrap:wr
 <button class="blink" id="blinkR" aria-label="右ウィンカー" aria-pressed="false">→</button><div id="stick" role="group" aria-label="左右に動かしてハンドル操作"><span id="knob"></span></div><div id="drive" role="group" aria-label="上でアクセル、下でブレーキ、停止後も下に引き続けるとバック。指を離しても位置を保ち、中央で解除"><span id="gas">▲ アクセル</span><i id="lever"></i><span id="stop">▼ ブレーキ</span></div></footer>
 <div class="credits">国土地理院 標高タイル加工<br><span>© OpenStreetMap contributors</span>PLATEAU 熊本市 2022 加工</div>
 <dialog id="loading" aria-label="ギャン行ってギャン">
-  <small style="position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;background:#142031ad;color:white;padding:2px 6px;font-size:12px">v97</small>
+  <small style="position:absolute;top:max(8px,env(safe-area-inset-top));right:12px;background:#142031ad;color:white;padding:2px 6px;font-size:12px">v98</small>
   <img src="title.webp" alt="ギャン行ってギャン" fetchpriority="high">
   <div><output id="percent">街を読み込み中　0%</output>
   <button id="startGame" disabled>スタート</button></div>
@@ -178,7 +181,7 @@ dialog section{display:flex;align-items:center;gap:6px;margin:7px 0;flex-wrap:wr
   document.getElementById('loading').showModal()
   if(location.protocol==='https:' || location.protocol==='http:'){
     fetch('version.json',{cache:'no-store'}).then(response=>response.ok ? response.json() : null).then(data=>{
-      if(!Number.isInteger(data?.version) || data.version<=97)return
+      if(!Number.isInteger(data?.version) || data.version<=98)return
       const button=document.createElement('button')
       button.id='updateGame'
       button.innerText='新しい版があります\n押すと読み直します'
