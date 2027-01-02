@@ -69,6 +69,44 @@
  picker.setAttribute('aria-label','車と出発地点を選ぶ')
  picker.append(document.createElement('br'),randomButton,fixedButton)
  let randomStart,previousStart
+ // 水道町とつながる道の左車線を、最寄りの点から前後に探す。
+ function nearbyLane(e,b,foot=false){
+ if(!network)connect()
+ let best,limit=Infinity
+ for(const s of network){
+ if(s.r<2||s.len<5)continue
+ const offset=s.r*.45
+ const X=s.x-s.un*offset,N=s.n+s.ux*offset
+ const along=(e-X)*s.ux+(b-N)*s.un
+ const at=T.MathUtils.clamp(along,2,s.len-2)
+ if(Math.hypot(X+s.ux*at-e,N+s.un*at-b)>=limit)continue
+ for(const sign of [1,-1]){
+ for(let d=at+(sign<0?-1:0);d>=2&&d<=s.len-2;d+=sign){
+ const px=X+s.ux*d,pn=N+s.un*d,dist=Math.hypot(px-e,pn-b)
+ if(dist>=limit)break
+ if(px<west||px>east||pn<south||pn>north||nearBuilding(px,pn)||
+ contains(rails,px,pn)||contains(streams,px,pn)||contains(malls,px,pn)||
+ (foot&&!canWalk(px,pn)))continue
+ best={x:px,n:pn,yaw:s.angle}
+ limit=dist
+ break
+ }
+ }
+ }
+ return best
+ }
+ function returnToRoad(){
+ const lane=nearbyLane(x,n)
+ if(!lane)return
+ x=lane.x;n=lane.n;yaw=lane.yaw
+ v=steer=brake=reverseHold=refusedUntil=0
+ boundaryMessage=''
+ resetControls()
+ setHazard(false)
+ updateStreet()
+ nose=front()
+ if(goal)route()
+ }
  function positionCar(random){
  x=departure.x-departure.ux*setback
  n=departure.n-departure.un*setback
@@ -81,13 +119,14 @@
  if(s===previousStart||s.len<30||s.r<3)continue
  const offset=s.r*.45
  const X=s.x+s.ux*s.len/2-s.un*offset,N=s.n+s.un*s.len/2+s.ux*offset
- if(nearBuilding(X,N)||contains(rails,X,N)||contains(streams,X,N)||contains(malls,X,N)||contains(paint,X,N))continue
+ if(contains(rails,X,N)||contains(streams,X,N)||contains(malls,X,N)||contains(paint,X,N))continue
  x=X;n=N;yaw=s.angle
  previousStart=s
  randomStart=true
  break
  }
  }
+ if(nearBuilding(x,n))returnToRoad()
  randomButton.setAttribute('aria-pressed',String(randomStart))
  fixedButton.setAttribute('aria-pressed',String(!randomStart))
  updateStreet()

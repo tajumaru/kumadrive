@@ -99,7 +99,10 @@
  updateParking()
  }
  function updateParking(){
- $('uturn').disabled=!!borrowed||hazard||!!parkingMove
+ const rescue=needsRescue()
+ const label=rescue?'道に戻る':'Uターン'
+ if($('uturn').textContent!==label)$('uturn').textContent=label
+ $('uturn').disabled=!rescue&&(!!borrowed||hazard||!!parkingMove)
  $('hazard').disabled=!!borrowed||!!parkingMove?.uturn
  const disabled=!walking&&(!borrowed&&!hazard||!!parkingMove||v!==0||!!patrol.parent)
  if(openMap.disabled!==disabled)openMap.disabled=disabled
@@ -239,7 +242,12 @@
  }
  return {uturn:true,path,ahead,done:0}
  }
+ function needsRescue(){
+ return !walking&&!borrowed&&!patrol.parent&&!parkingMove&&!v&&
+ (boundaryMessage==='建物の前で停止'||hitsWall(x,n,x,n,yaw,false))
+ }
  $('uturn').onclick=()=>{
+ if(needsRescue())return returnToRoad()
  if(parkingMove||hazard||patrol.parent)return
  if(v<0){refusedUntil=elapsed+1.6;return}
  const move=planTurn()

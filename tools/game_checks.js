@@ -33,5 +33,21 @@ window.gameChecks = () => {
  }
  elapsed=saved
  updateSignals(0,nose)
+ const back=cameraDistance(-50,-94,1,0,9.5)
+ check('車が壁の外でも背後の壁にカメラが入らない',
+   !hitsWall(-50,-94,-50,-94,-Math.PI/2,false)&&nearBuilding(-59.5,-94,.42)&&back<9.5&&!nearBuilding(-50-back,-94,.42))
+ const trees=window.checkedTrees
+ check('街路樹の本数と葉から壁までの余白',trees.length===5240&&trees.every(([e,b,r])=>!nearBuilding(e,b,r+.15)))
+ positionCar(false)
+ check('水道町で壁と重ならず出発',!hitsWall(x,n,x,n,yaw,false))
+ const parkedX=x,parkedN=n
+ warpTo(-55,-94)
+ check('建物への徒歩ワープは近くの道に出て車は動かない',
+   contains(roads,wx,wn)&&canWalk(wx,wn)&&Math.hypot(wx+55,wn+94)<30&&x===parkedX&&n===parkedN)
+ x=-55;n=-94;v=0
+ updateParking()
+ check('埋もれたら道に戻るボタンを表示',$('uturn').textContent==='道に戻る'&&!$('uturn').disabled)
+ $('uturn').click()
+ check('一押しで近くの道に復帰',contains(roads,x,n)&&Math.hypot(x+55,n+94)<30&&!hitsWall(x,n,x,n,yaw,false))
  return checks
 }
