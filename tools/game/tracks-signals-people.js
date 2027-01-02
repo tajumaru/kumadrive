@@ -264,7 +264,7 @@
  put(0,.009,-z,.14,.015,2.7,0xfff7de)
  }
  scene.add(bulbs)
- sidewalks(rails)
+ await sidewalks(rails)
  const clothes=[0xe54745,0x225bb5,0xffb31a,0x078679,0xa14b98,0xffeee1]
  // 横断歩道は信号の位置と向きで選び、渡る道路の信号を参照する。
  const crossings=data.crossings.map(i=>stops[i]).filter(s=>s.crossing)
