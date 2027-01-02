@@ -126,6 +126,10 @@
  function warpTo(X,N){
  const oldLift=lift
  lift=0
+ if(nearBuilding(X,N,.36)){
+ const lane=nearbyLane(X,N,true)
+ if(lane){X=lane.x;N=lane.n}
+ }
  for(let r=0;r<=Math.hypot(east-west,north-south);r++){
  const count=Math.max(1,Math.ceil(2*Math.PI*r))
  for(let i=0;i<count;i++){

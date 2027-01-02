@@ -124,6 +124,42 @@
  })
  }
  async function sidewalks(rails){
+ const planted=[],pending=[],spaces=[]
+ // 同じ歩道の中で縁石側、前後の順に空きを探す。半径に壁との余白を加える。
+ function streetTree(s,put,at,start,end,color,planter){
+ let best
+ search:for(let shift=0;shift<=end-start;shift+=.5){
+ for(const d of shift?[at-shift,at+shift]:[at]){
+ if(d<start||d>end)continue
+ for(const inset of [.8,.6,.45]){
+ const t=-s.r-inset
+ const X=s.x+d*s.ux+t*s.un,N=s.n+d*s.un-t*s.ux
+ for(const radius of [.95,.75,.55,.35,.2]){
+ if(best&&radius<=best.radius)break
+ if(nearBuilding(X,N,radius+.16))continue
+ best={t,d,radius}
+ break
+ }
+ if(best?.radius===.95)break search
+ }
+ }
+ }
+ if(!best){
+ pending.push({x:s.x+at*s.ux,n:s.n+at*s.un,color})
+ return
+ }
+ const {t,d,radius}=best
+ planted.push([s.x+d*s.ux+t*s.un,s.n+d*s.un-t*s.ux,radius])
+ if(!s.road.trees)s.road.trees=[]
+ s.road.trees.push([d-s.before,color])
+ const w=radius*2
+ if(planter){
+ put(t,.23,-d,.64,.34,2.4,0x84796b)
+ put(t,.49,-d,.6,.32,2.3,0x427643)
+ }
+ put(t,1.35,-d,.22,2.7,.22,0x80593a)
+ put(t,3.25,-d,w,2.65,w,color,leaf)
+ }
  // 国道3号は北行きから対向車線の中心まで、交差点でも同じ高さで舗装する。
  // 区間の長さや曲がる位置が上下線で違うので、端点も含めて最寄りの点を探す。
  const route=surfaces.filter(s=>s.name==='国道3号')
@@ -275,9 +311,7 @@
  for(let d=begin+7;d<begin+length-4;d+=14){
  const t=-s.r-.68
  if(nearBuilding(s.x+d*s.ux+t*s.un,s.n+d*s.un-t*s.ux,.5))continue
- put(t,1.9,-d,.28,3.8,.28,0x725843)
- put(t,4.8,-d,3.6,5.1,3.6,0x386443,leaf)
- put(t,6.7,-d,2.6,3.2,2.6,0x497b4b,leaf)
+ streetTree(s,put,d,begin+1,i*step-1,0x386443,false)
  }
  for(let d=begin+1;d<begin+length-1;d+=3)
  put(2.85,.008,-d,.32,.016,1.55,0xf4f2e7,paving)
@@ -286,13 +320,32 @@
  put(side*(s.r+.1),.05,z,.2,.22,length,0xede8dc,paving)
  if(s.r>=3)put(side*(s.r+1.24),.13,z,.32,.02,length,0xffbf16,paving)
  // 植え込みの両端まで歩道に載る場所だけに置く。
- if(side<0&&s.road.trees)for(const [offset,plant] of s.road.trees){
+ if(side<0&&s.road.treeSites&&length>=2.6)spaces.push({s,put,start:begin+1.3,end:i*step-1.3})
+ if(side<0&&s.road.treeSites)for(const [offset,color] of s.road.treeSites){
  const at=offset+s.before
- if(at-1.3>=begin&&at+1.3<=i*step)plant()
+ if(at-1.3>=begin&&at+1.3<=i*step)streetTree(s,put,at,begin+1.3,i*step-1.3,color,true)
  }
  }
  begin=(i+1)*step
  }
+ }
+ }
+ // 区間全体が壁に重なる場合だけ、近くの別の歩道の空きへ移す。
+ for(const tree of pending){
+ let nearest=Infinity,spot
+ for(const {s,put,start,end} of spaces){
+ const t=-s.r-.8
+ for(let d=start;d<=end;d+=2){
+ const X=s.x+d*s.ux+t*s.un,N=s.n+d*s.un-t*s.ux
+ const distance=(X-tree.x)**2+(N-tree.n)**2
+ if(distance>=nearest||nearBuilding(X,N,1.11)||planted.some(([e,b])=>(X-e)**2+(N-b)**2<9))continue
+ nearest=distance
+ spot={s,put,d}
+ }
+ }
+ if(spot){
+ const {s,put,d}=spot
+ streetTree(s,put,d,d,d,tree.color,true)
  }
  }
  }
@@ -307,14 +360,8 @@
  const added=x>367.8||n< -909.1
  const color=(added||s.x<-1595||s.x+s.ux*s.len<-1595.01?Math.abs(x%1):rand())<.5?0x459957:0x60ad4f
  if(contains(streams,x,n))continue
- if(!s.trees)s.trees=[]
- s.trees.push([d,()=>{
- const tree=local([x-.36*s.un,n+.36*s.ux,s.angle])
- tree(0,.23,0,.78,.34,2.6,0x84796b)
- tree(0,.49,0,.75,.32,2.5,0x427643)
- tree(0,1.6,0,.3,3.2,.3,0x80593a)
- tree(0,4.2,0,3.1,4,3.1,color,leaf)
- }])
+ if(!s.treeSites)s.treeSites=[]
+ s.treeSites.push([d,color])
  }
  }
  // 全棟の壁・窓・屋上をひとつの頂点列にまとめる。

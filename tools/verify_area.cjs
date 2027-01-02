@@ -84,6 +84,7 @@ function readPoints() {
 async function main() {
   const points = photos && readPoints()
   const page = photos ? photoPage() : fs.readFileSync(path.join(ROOT,'index.html'),'utf8')
+    .replace('const planted=[]', 'const planted=window.checkedTrees=[]')
     .replace('restart()}</script>', () => fs.readFileSync(path.join(__dirname,'game_checks.js'),'utf8')+'\nrestart()}</script>')
     // 地図の確認では WebGL の全画面描画を止める。
     .replaceAll('requestAnimationFrame(frame)', 'void 0')

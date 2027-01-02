@@ -4,6 +4,13 @@
  $('viewMode').textContent=cockpit?'後方視点に切り替え':'運転席に切り替え'
  }
  $('viewMode').onclick=()=>{toggleView();$('resume').click()}
+ // 車とカメラの間に壁があれば、手前から車を見下ろす。
+ function cameraDistance(e,b,ux,un,distance){
+ for(let d=.4;d<=distance+.4;d+=.4){
+ if(nearBuilding(e-ux*d,b-un*d,.42))return Math.max(0,d-.4)
+ }
+ return distance
+ }
  function frame(now){
  updateDistricts(walking?wx:x,walking?wn:n)
  showPorts(walking?wx:x,walking?wn:n)
@@ -122,16 +129,18 @@
  $('rim').style.transform='rotate('+(steer*52)+'deg)'
  $('dial').textContent=Math.round(Math.abs(v)*3.6)
  }else{
- const back=borrowed?4.3:(wide?8:9.5)-pace*.85
+ const normalBack=borrowed?4.3:(wide?8:9.5)-pace*.85
+ const back=borrowed?normalBack:cameraDistance(x,n,ux,un,normalBack)
 
  // 視線は勾配の一部だけを追い、上りと下りの違いを残す。
  const eye=(d)=>T.MathUtils.lerp((borrowed?bike:car).position.y,ground(x+ux*d,n+un*d),.32)
- cam.position.set(x-ux*back,eye(-back)+(borrowed?2.45:wide?3.55:4.15)-pace*.35,-n+un*back)
+ cam.position.set(x-ux*back,eye(-back)+Math.max(0,3-back)+(borrowed?2.45:wide?3.55:4.15)-pace*.35,-n+un*back)
  if(borrowed){
  cam.position.x+=1.2*un
  cam.position.z+=1.2*ux
  cam.lookAt(x+ux*1.5,eye(1.5)+.7,-n-un*1.5)
  }
+ else if(back<normalBack)cam.lookAt(x+ux*back*.7,eye(0)+.5,-n-un*back*.7)
  else cam.lookAt(x+ux*8,eye(8)+(wide?.27:.6),-n-un*8)
  cam.fov=(wide?51:61)+pace*8;cam.updateProjectionMatrix()
 

@@ -17,11 +17,12 @@
  }
  // 移動中も半径より短い間隔で調べ、細い壁を飛び越さない。
  function hitsWall(x,n,X,N,angle,cycle){
- const r=cycle?.34:.82,reach=cycle?.55:1.24
+ // 幅1.46m、長さ3.36mの四隅と側面を覆うよう約70cmごとに重ねる。
+ const r=cycle?.34:.88,reach=cycle?.55:1.4
  const steps=Math.max(1,Math.ceil(Math.hypot(X-x,N-n)/r))
  for(let i=1;i<=steps;i++){
  const e=x+(X-x)*i/steps,b=n+(N-n)*i/steps
- for(const t of [-reach,0,reach])
+ for(const t of cycle?[-reach,0,reach]:[-reach,-.7,0,.7,reach])
  if(nearBuilding(e-t*Math.sin(angle),b+t*Math.cos(angle),r))return true
  }
  return false
