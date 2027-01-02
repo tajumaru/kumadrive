@@ -99,11 +99,8 @@
  updateParking()
  }
  function updateParking(){
- const rescue=needsRescue()
- const label=rescue?'道に戻る':'Uターン'
- if($('uturn').textContent!==label)$('uturn').textContent=label
- $('uturn').disabled=!rescue&&(!!borrowed||hazard||!!parkingMove)
- $('hazard').disabled=!!borrowed||!!parkingMove?.uturn
+ $('rescue').hidden=!needsRescue()
+ $('hazard').disabled=!!borrowed
  const disabled=!walking&&(!borrowed&&!hazard||!!parkingMove||v!==0||!!patrol.parent)
  if(openMap.disabled!==disabled)openMap.disabled=disabled
  const lit=(elapsed-flashStart)%.8<.4
@@ -174,7 +171,7 @@
  let aim=Math.min(1,ideal)
  let weight=.4*Math.min(1,Math.abs(target)*2,remaining*4)
  if(narrow){
- // 軽の最小半径はUターンと同じ。高速時は通常の半径から最大2.2mだけ縮める。
+ // 高速時は通常の半径から最大2.2mだけ縮める。
  const lock=radius/Math.max(3.65,width+.1,radius-2.2)
  // 進入方向のままなら、弧が出口に接する位置まで直進する。
  aim=ideal<lock&&dot<=exitLane.entryDot?0:Math.min(lock,ideal)
@@ -193,86 +190,17 @@
  }
  return corrected
  }
- let refusedUntil=0
- function planTurn(){
- const fx=-Math.sin(yaw),fn=Math.cos(yaw)
- const s=travelRoad(fx,fn)
- if(!s||s.r<5)return null
- const dot=s.ux*fx+s.un*fn
- if(Math.abs(dot)<.98)return null
- const ux=s.ux*Math.sign(dot),un=s.un*Math.sign(dot)
- const left=(n-s.n)*ux-(x-s.x)*un
- if(left<0||left>s.r-1)return null
- // 左端に寄せて右へ半円を描き、反対側の車線中央へ戻す。
- const radius=3.65,arc=Math.PI*radius,exit=8
- const approach=Math.max(10,(v*v-9)/5+2)
- const ahead=approach+arc+exit
- const angle=Math.atan2(-ux,un)
- const initial=Math.atan2(fx*(-un)+fn*ux,Math.abs(dot))
- const X0=x,N0=n
- function path(d){
- let forward,side,a
- if(d<approach){
- const t=d/approach,shift=radius-left,slope=Math.tan(initial)
- forward=d
- side=shift*t*t*(3-2*t)+slope*d*(1-t)**2
- a=angle+Math.atan(6*shift*t*(1-t)/approach+slope*(1-t)*(1-3*t))
- }else if(d<approach+arc){
- const t=(d-approach)/radius
- forward=approach+radius*Math.sin(t)
- side=radius*Math.cos(t)-left
- a=angle-t
- }else{
- const t=(d-approach-arc)/exit,shift=radius-s.r/2
- forward=approach-exit*t
- side=-radius-left+shift*t*t*(3-2*t)
- a=angle-Math.PI-Math.atan(6*shift*t*(1-t)/exit)
- }
- return {X:X0+ux*forward-un*side,N:N0+un*forward+ux*side,angle:a}
- }
- // 車体の余裕を含め、橋・交差する道・停止線と横断歩道を全行程で除く。
- const samples=Math.ceil(ahead*2)
- for(let i=0;i<=samples;i++){
- const {X,N}=path(ahead*i/samples)
- const along=(X-s.x)*s.ux+(N-s.n)*s.un
- if(nearBuilding(X,N)||along<2||along>s.len-2||Math.abs((N-s.n)*ux-(X-s.x)*un)>s.r-1||
- X<west+2||X>east-2||N<south+2||N>north-2||
- obstacles.some(b=>distanceSquared(b,X,N)<(b.r+2)**2)||
- roads.some(b=>b!==s&&distanceSquared(b,X,N)<(b.r+2)**2)||
- stops.some(b=>Math.hypot(b.x-X,b.n-N)<10))return null
- }
- return {uturn:true,path,ahead,done:0}
- }
  function needsRescue(){
  return !walking&&!borrowed&&!patrol.parent&&!parkingMove&&!v&&
  (boundaryMessage==='建物の前で停止'||hitsWall(x,n,x,n,yaw,false))
  }
- $('uturn').onclick=()=>{
- if(needsRescue())return returnToRoad()
- if(parkingMove||hazard||patrol.parent)return
- if(v<0){refusedUntil=elapsed+1.6;return}
- const move=planTurn()
- if(!move){refusedUntil=elapsed+1.6;return}
- indicate(0)
- resetControls()
- steer=brake=refusedUntil=0
- boundaryMessage=''
- start=start||performance.now()
- parkingMove=move
- }
+ $('rescue').onclick=()=>{if(needsRescue())returnToRoad()}
  function autoDrive(dt){
  if(!dt)return
  if(parkingMove.search)parkingMove=pullOver()||parkingMove
  const m=parkingMove
  let X,N,angle,speed,done
- if(m.uturn){
- speed=v+T.MathUtils.clamp(3-v,-2.5*dt,2*dt)
- done=Math.min(m.ahead,m.done+(v+speed)*dt/2)
- const next=m.path(done)
- X=next.X
- N=next.N
- angle=next.angle
- }else if(m.search){
+ if(m.search){
  let fx=-Math.sin(yaw),fn=Math.cos(yaw)
  let s=m.road||travelRoad(fx,fn)
  if(s){
@@ -380,7 +308,7 @@
  }
  for(const p of people){
  const dx=p.x-X,dn=-p.z-N,along=dx*ux+dn*un
- if(along>(m.uturn?-2:0)&&along<2.8&&Math.abs(dx*un-dn*ux)<1.15){
+ if(along>0&&along<2.8&&Math.abs(dx*un-dn*ux)<1.15){
  v=0
  return
  }
@@ -392,7 +320,7 @@
  if(!m.search){
  m.done=done
  if(done>=m.ahead){
- if(!m.returning&&!m.uturn){
+ if(!m.returning){
  v=0
  parked=m
  }

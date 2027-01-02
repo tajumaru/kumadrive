@@ -139,14 +139,16 @@ window.gameChecks = () => {
  check('街路樹の本数と葉から壁までの余白',trees.length===5443&&trees.every(([e,b,r])=>!nearBuilding(e,b,r+.15)))
  positionCar(false)
  check('水道町で壁と重ならず出発',!hitsWall(x,n,x,n,yaw,false))
+ updateParking()
+ check('通常時は道に戻るボタンを隠す',$('rescue').hidden)
  const parkedX=x,parkedN=n
  warpTo(-55,-94)
  check('建物への徒歩ワープは近くの道に出て車は動かない',
    contains(roads,wx,wn)&&canWalk(wx,wn)&&Math.hypot(wx+55,wn+94)<30&&x===parkedX&&n===parkedN)
  x=-55;n=-94;v=0
  updateParking()
- check('埋もれたら道に戻るボタンを表示',$('uturn').textContent==='道に戻る'&&!$('uturn').disabled)
- $('uturn').click()
+ check('埋もれたら道に戻るボタンを表示',$('rescue').textContent==='道に戻る'&&!$('rescue').hidden&&!$('rescue').disabled)
+ $('rescue').click()
  check('一押しで近くの道に復帰',contains(roads,x,n)&&Math.hypot(x+55,n+94)<30&&!hitsWall(x,n,x,n,yaw,false))
  const kaga=roads.find(s=>s.name==='駕町通り'&&s.n===-205)
  check('駕町通りは北向きの一方通行',kaga?.oneway&&kaga.un>.9)

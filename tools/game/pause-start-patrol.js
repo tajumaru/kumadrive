@@ -99,7 +99,7 @@
  const lane=nearbyLane(x,n)
  if(!lane)return
  x=lane.x;n=lane.n;yaw=lane.yaw
- v=steer=brake=reverseHold=refusedUntil=0
+ v=steer=brake=reverseHold=0
  boundaryMessage=''
  resetControls()
  setHazard(false)
@@ -145,7 +145,7 @@
  $('parking').hidden=false
  arrival=0
  positionCar(true)
- v=steer=brake=elapsed=notice=refusedUntil=0
+ v=steer=brake=elapsed=notice=0
  setHazard(false)
  picker.hidden=false
  start=false
