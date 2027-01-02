@@ -43,6 +43,25 @@ async function game(data){
  }
  }
  }
+ const approaches=data.bridges.map(b=>b.approach).filter(Boolean)
+ const banks=new Set()
+ // 中心線上の高さを補間し、道の両脇で元の地面に戻す。白川とは高い方を採用。
+ for(const {rise:line} of approaches)for(let k=1;k<line.length;k++){
+ const [x,n,h]=line[k-1],[X,N,H]=line[k],dx=X-x,dn=N-n
+ for(let i=Math.floor((Math.min(x,X)-24)/10);i<=(Math.max(x,X)+24)/10;i++)
+ for(let j=Math.floor((Math.min(n,N)-24)/10);j<=(Math.max(n,N)+24)/10;j++){
+ const u=i*10-x,v=j*10-n,t=T.MathUtils.clamp((u*dx+v*dn)/(dx*dx+dn*dn),0,1)
+ const d=Math.hypot(u-t*dx,v-t*dn)
+ if(d>=24)continue
+ const height=(h+t*(H-h))*(1-T.MathUtils.smoothstep(d,7,24)),key=gridKey(i,j)
+ if(height<=(rises.get(key)||0))continue
+ rises.set(key,height)
+ for(const a of [i-1,i])for(const b of [j-1,j]){
+ bridgeCells.add(gridKey(Math.floor(a/6),Math.floor(b/6)))
+ banks.add(gridKey(a,b))
+ }
+ }
+ }
  function rise(x,n){
  const i=Math.floor(x/10),j=Math.floor(n/10),a=x/10-i,b=n/10-j
  const h=(u,v)=>rises.get(gridKey(u,v))||0

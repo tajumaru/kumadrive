@@ -1,5 +1,5 @@
  // 道路の両端を基準に、橋の長手方向を t、横方向を u とする。
- for(const {from:[x,n],to:[X,N],width,height,panels,inset,steel,stone,fork} of data.bridges){
+ for(const {from:[x,n],to:[X,N],width,height,panels,inset,steel,stone,fork,approach} of data.bridges){
  const length=Math.hypot(X-x,N-n),dx=(X-x)/length,dn=(N-n)/length
  const edge=width/2+.35,step=(length-2*inset)/panels
  function point(u,t,h){
@@ -40,6 +40,49 @@
  beam(top,end,.36)
  beam(top,point(-u,t+step,height),.14)
  beam(i%2?top:end,point(u,i%2?t+step:t,.25),.26)
+ }
+ }
+ if(approach){
+ const {rail,fence,trees,poles,hedges,parking}=approach
+ const at=([x,n],h)=>new T.Vector3(x,ground(x,n)+h,-n)
+ for(const line of [rail,fence]){
+ const guard=line===rail,c=guard?0xe4e2da:0x60544d
+ for(let i=0;i<line.length;i++){
+ const a=line[i],b=line[i+1]
+ beam(at(a,0),at(a,1.05),.13,c)
+ if(!b)break
+ for(const h of guard?[.78]:[.45,.75,1])beam(at(a,h),at(b,h),guard?.26:.07,c)
+ }
+ }
+ for(const [x,n,X,N] of hedges){
+ const count=Math.ceil(Math.hypot(X-x,N-n)/3)
+ for(let j=0;j<count;j++){
+ const t=(j+.5)/count,e=x+t*(X-x),b=n+t*(N-n)
+ if(!contains(roads,e,b))local([e,b,Math.atan2(x-X,N-n)])(0,.38,0,.85,.65,Math.hypot(X-x,N-n)/count,j%2?0x648442:0x769449)
+ }
+ }
+ for(const [x,n] of trees){
+ if(contains(roads,x,n)||nearBuilding(x,n,.3))continue
+ const put=local([x,n,0])
+ put(0,1.8,0,.28,3.6,.28,0x70523d)
+ put(0,4.6,0,3.6,5.4,3.6,x%2?0x477e41:0x61954a,leaf)
+ }
+ for(const [x,n] of poles){
+ if(contains(roads,x,n))continue
+ const put=local([x,n,0])
+ put(0,4,0,.23,8,.23,0x777473)
+ put(0,7.5,0,2,.13,.14,0x555454)
+ }
+ if(parking){
+ const [x,n,count,...occupiedBays]=parking,put=local([x,n,0])
+ put(0,-.08,0,12,0,count*2.5+1,0x77777a,paving)
+ for(let i=0;i<=count;i++)put(2.8,-.055,(i-count/2)*2.5,5,.01,.12,0xffdd85,paving)
+ for(const i of occupiedBays){
+ const z=(i+.5-count/2)*2.5,c=i%2?0xe5e2da:0x405067
+ put(2.8,.45,z,4.3,.72,1.8,c)
+ put(3,1.04,z,2.65,.48,1.68,0x344353)
+ put(3,1.32,z,2.6,.1,1.68,c)
+ }
  }
  }
  if(fork){

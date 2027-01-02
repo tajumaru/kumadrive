@@ -1,5 +1,11 @@
 
  baseTerrain=false
+ // 盛り土だけを追加。川の上には地面を張らない。
+ for(const key of banks){
+ const i=Math.round(key/10000),x=i*10+5,n=(key-i*10000)*10+5
+ if(streams.some(s=>distanceSquared(s,x,n)<(s.r+6)**2))continue
+ surface(new T.Vector3(x,-.13,-n),0,10,0,10,0xabb09a)
+ }
  function street([width,...points],pedestrian=false,route3=false,name='',directions=[]){
  for(let i=0;i<points.length-2;i+=2){
  const [x,n,X,N]=points.slice(i,i+4),dx=X-x,dn=N-n,len=Math.hypot(dx,dn)
@@ -348,8 +354,9 @@
  const start=Math.max(begin,Math.min(from,to)),end=Math.min(i*step,Math.max(from,to))
  if(end>start)busLane(s,put,start,end-start)
  }
+ const brick=approaches.some(({brick:[w,n,e,s]})=>X>w&&X<e&&N<n&&N>s)
  const kuhonji=s.r===5&&X>320&&X<550&&Math.abs(X+N-150)<30
- put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,kuhonji?0xb56f60:0xbbada0,paving)
+ put(side*(s.r+.095+width/2),.025,z,width-.19,.19,length,brick?0xb9705d:kuhonji?0xb56f60:0xbbada0,paving)
  // 水道町から公庫まで。上下線とも左が歩道。交差点で分割した区間だけを使う。
  if(s.name==='国道3号'&&side<0&&N>-139&&N<0){
  if(s.un<0)put(-s.r+.62,.006,z,1.08,.012,length,0x597e99,paving)
