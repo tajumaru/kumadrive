@@ -42,8 +42,10 @@ async function build() {
     },
     bundle: true, globalName: 'THREE', minify: true, outfile: 'three.min.js'
   })
+  const {version} = require('./version.json')
+  fs.writeFileSync('version.json', JSON.stringify({version}) + '\n')
   const splash = fs.readFileSync('tools/splash.html', 'utf8')
-  const page = html.replace(/<(?:div|dialog) id="loading"[\s\S]*?(?=<script src="three.min.js">)/, () => splash.replace('{{version}}', require('./version.json').version))
+  const page = html.replace(/<(?:div|dialog) id="loading"[\s\S]*?(?=<script src="three.min.js">)/, () => splash.replaceAll('{{version}}', version))
     .replace(/<script>[\s\S]*?<\/script>/,
     () => '<script>' + code + '</script>')
 
