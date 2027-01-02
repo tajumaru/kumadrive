@@ -275,6 +275,74 @@
  // 石垣の内側の建物は天守と城郭に置き換える。
  if(data.castle&&coords[0]>-790&&coords[0]<-530&&coords[1]>240&&coords[1]<520)continue
  if(style==='roof')continue
+ if(style==='ginbashi'){
+ prepare()
+ const [x,n,X,N]=coords,a=Math.atan2(N-n,X-x),w=Math.hypot(X-x,N-n)
+ const put=local([x,n,a],foundation),street=local([x,n,a])
+ const depth=13.51
+ put(w/2,(8+bottom)/2,-depth/2,w,8-bottom,depth,0xe1ddd4)
+ put(w/2,(h+8)/2,-7.5,16,h-8,11,0xd4b8a8)
+ // 模様と文字は看板と同じ一枚面に描き、石や格子ごとの立体を作らない。
+ function facade(u,y,z,width,height,angle,pixels,rows,draw){
+ const canvas=document.createElement('canvas')
+ canvas.width=pixels;canvas.height=rows
+ const c=canvas.getContext('2d')
+ draw(c)
+ const map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace
+ const panel=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map}))
+ panel.rotation.y=a+angle
+ panel.position.set(x+u*Math.cos(a)+z*Math.sin(a),foundation+y,-n-u*Math.sin(a)+z*Math.cos(a))
+ scene.add(panel)
+ }
+ function lower(c,front){
+ c.fillStyle='#56565a';c.fillRect(0,0,1024,512)
+ c.strokeStyle='#fffef3';c.lineWidth=11
+ for(let i=-180;i<1200;i+=119)for(const d of [-1,1]){
+ c.beginPath();c.moveTo(i,0);c.lineTo(i+d*143,282);c.stroke()
+ }
+ for(let j=0;j<23;j++)for(let i=-1;i<17;i++){
+ c.fillStyle=['#343940','#8b9094','#d1d1cb','#686d71','#484b50'][(i*7+j*j+13+j*i)%5]
+ c.fillRect(i*64+j*23%64,282+j*10,63,9)
+ }
+ if(!front)return
+ c.fillStyle='#211f23';c.fillRect(318,341,386,171)
+ c.fillStyle='#59443b'
+ for(let i=0;i<9;i++)c.fillRect(329+41*i,354,34,74)
+ c.fillStyle='#48494a';c.fillRect(309,273,404,73)
+ c.fillStyle='white';c.textAlign='center'
+ c.font='bold 23px sans-serif';c.fillText('HOTEL',511,296)
+ c.font='bold 46px sans-serif';c.fillText('GINBASHI',511,339,390)
+ }
+ facade(w/2,4,.03,w,8,0,1024,512,c=>lower(c,true))
+ facade(-.03,4,-depth/2,depth,8,-Math.PI/2,1024,512,c=>lower(c,false))
+ facade(w/2,(8+h)/2,-1.97,16,h-8,0,512,768,c=>{
+ c.fillStyle='#d4b8a8';c.fillRect(0,0,512,768)
+ c.fillStyle='#e0ded8';c.fillRect(112,0,288,768)
+ c.fillStyle='#83848b';c.fillRect(204,0,62,768)
+ c.fillStyle='#cb948c';c.fillRect(144,0,60,768)
+ c.strokeStyle='#f6dfd3'
+ for(let y=0;y<800;y+=55){
+ c.beginPath()
+ for(let t=0;t<22;t+=.15)c.lineTo(174+t*1.25*Math.cos(t),y+t*1.25*Math.sin(t))
+ c.stroke()
+ }
+ for(let y=30;y<751;y+=126)for(const u of [32,432]){
+ c.fillStyle='#352e31';c.fillRect(u,y,48,62)
+ c.fillStyle='#525671';c.fillRect(u+4,y+4,40,54)
+ }
+ })
+ street(w/2,.07,3.65,w+3,.14,7.3,0xb77965,paving)
+ for(const u of [2,17]){
+ street(u,.23,6.45,2.6,.21,.84,0x988a7b)
+ street(u,.51,6.45,2.5,.44,.77,0x51783b,leaf)
+ }
+ street(-.5,.45,.1,.13,.9,.13,0xf0eee6)
+ for(const y of [.45,.8])street(-.925,y,.1,.95,.12,.12,0xf0eee6)
+ for(const z of [.1,-2.4,-4.9,-7.4])street(-1.35,.45,z,.13,.9,.13,0xf0eee6)
+ for(const y of [.45,.8])street(-1.35,y,-3.65,.12,.12,7.65,0xf0eee6)
+ continue
+ }
  // 鶴屋本館の通町筋側の西端と東端。
  const tsuruya=style==='tsuruya'
  // 店先は元の輪郭の辺に沿わせる。通り側が正の奥行き。
