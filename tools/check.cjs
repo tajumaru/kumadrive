@@ -16,6 +16,28 @@ function run(cmd,...args){
   if(r.status!==0)throw r.error||Error(args.join(' ')+' 失敗')
   return r.stdout
 }
+check('直しの記録の形',()=>{
+  const {shape,records}=require('./check_records.cjs')
+  shape(records)
+})
+check('直しの記録の重複と対象',()=>{
+  const {targets,records,files}=require('./check_records.cjs')
+  // JSON.parse で同じキーの前の値が消えるため、元のファイルも調べる。
+  run('python3','-c',`
+import json, sys
+def distinct(pairs):
+    seen = set()
+    for key, value in pairs:
+        if key in seen:
+            sys.exit(f"{path} 重複 {key}")
+        seen.add(key)
+for path in sys.argv[1:]:
+    with open(path, encoding="utf-8") as source:
+        json.load(source, object_pairs_hook=distinct)
+`,...files.map(name=>'tools/'+name+'.json'))
+  targets(records,require('../city.json'))
+})
+check('誤った記録を検出',()=>run(process.execPath,'tools/test_records.cjs'))
 check('作り直しと全項目の一致',()=>{
   const before=fs.readFileSync('index.html')
   run(process.execPath,'tools/build_game.cjs')
